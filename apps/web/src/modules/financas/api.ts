@@ -72,6 +72,10 @@ export const api = {
   itemResults: (org: string) => run<ItemResult[]>(supabase.from('financas_v_item_results').select('*').eq('organization_id', org).order('acquired_on', { ascending: false }).limit(500)),
   trades: (org: string) => run<TradeRow[]>(supabase.from('financas_v_trades').select('*').eq('organization_id', org).order('traded_on', { ascending: false }).limit(500)),
 
+  telegramLinked: (userId: string) => run<{ telegram_user_id: number }[]>(supabase.from('financas_telegram_links').select('telegram_user_id').eq('user_id', userId)),
+  createTelegramCode: (org: string) => run(supabase.rpc('financas_create_telegram_code', { _organization_id: org }).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
+  unlinkTelegram: () => run(supabase.rpc('financas_unlink_telegram').then((r) => ({ data: r.error ? null : true, error: r.error }))),
+
   insertTransaction: (row: Record<string, unknown>) => run(supabase.from('financas_transactions').insert(row).select('id')),
   updateTransaction: (id: string, patch: Record<string, unknown>) => run(supabase.from('financas_transactions').update(patch).eq('id', id).select('id')),
   deleteTransaction: (id: string) => run(supabase.from('financas_transactions').delete().eq('id', id).select('id')),

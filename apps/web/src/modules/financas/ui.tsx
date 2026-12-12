@@ -9,7 +9,7 @@ export function Icon({ icon: I, size = 24 }: { icon: LucideIcon; size?: number }
   return <I size={size} strokeWidth={ICON_STROKE} aria-hidden="true" focusable="false" />;
 }
 
-/** Botão do design system. Principal: rosa cheio (um por tela). Secundário: só contorno. */
+/** Botão do design system. Principal: cor de destaque cheia (um por tela). Secundário: só contorno. */
 export function Botao({
   variant = 'secundario', icon, children, ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'principal' | 'secundario'; icon?: LucideIcon }) {

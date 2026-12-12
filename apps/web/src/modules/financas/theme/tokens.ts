@@ -5,9 +5,9 @@
  * os dois arquivos dizem a mesma coisa.
  */
 export const brand = {
-  roxo: '#240045', roxo2: '#380764', rosa: '#ee108c', rosaClaro: '#ff63ba',
+  roxo: '#240045', roxo2: '#380764', destaque: '#0f766e', destaqueClaro: '#5eead4',
   lilas: '#987fdd', lilasClaro: '#eaa8fe', lilasEscuro: '#bf6dd8',
-  lilasPalido: '#f2eefb', rosaPalido: '#fdeaf5', bordaRoxo: '#d6c8f2',
+  lilasPalido: '#f2eefb', destaquePalido: '#f0fdfa', bordaRoxo: '#d6c8f2',
   branco: '#ffffff', bg: '#f8fafc', tinta: '#0f172a', tinta2: '#475569',
   apoioEscuro: '#c9b6e8',
 } as const;
@@ -16,18 +16,18 @@ export const themes = {
   claro: {
     fundo: brand.bg, superficie: brand.branco, realce: brand.lilasPalido,
     borda: brand.bordaRoxo, titulo: brand.roxo, texto: brand.tinta,
-    textoApoio: brand.tinta2, acao: brand.rosa, acaoPressionada: '#c70b76',
+    textoApoio: brand.tinta2, acao: brand.destaque, acaoPressionada: '#115e59',
     acaoTexto: brand.branco, contorno: brand.roxo, icone: brand.roxo,
-    iconeAtivo: brand.rosa, foco: brand.roxo, erro: '#b42318', sucesso: '#0f7a4d',
-    seloFundo: brand.rosaPalido, seloTexto: brand.rosa,
+    iconeAtivo: brand.destaque, foco: brand.roxo, erro: '#b42318', sucesso: '#0f7a4d',
+    seloFundo: brand.destaquePalido, seloTexto: brand.destaque,
   },
   escuro: {
     fundo: brand.roxo, superficie: brand.roxo2, realce: '#4b2a78',
     borda: '#5b3a8c', titulo: brand.branco, texto: brand.branco,
-    textoApoio: brand.apoioEscuro, acao: brand.rosa, acaoPressionada: '#c70b76',
+    textoApoio: brand.apoioEscuro, acao: brand.destaque, acaoPressionada: '#115e59',
     acaoTexto: brand.branco, contorno: brand.branco, icone: brand.lilasClaro,
-    iconeAtivo: brand.rosaClaro, foco: brand.lilasClaro, erro: '#ff9a8f', sucesso: '#6ee7b7',
-    seloFundo: '#4b2a78', seloTexto: brand.rosaClaro,
+    iconeAtivo: brand.destaqueClaro, foco: brand.lilasClaro, erro: '#ff9a8f', sucesso: '#6ee7b7',
+    seloFundo: '#4b2a78', seloTexto: brand.destaqueClaro,
   },
 } as const;
 

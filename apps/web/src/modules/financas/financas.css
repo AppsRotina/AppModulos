@@ -101,3 +101,16 @@
 .fin-seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--fin-espaco-1); }
 .fin-pilltab { min-height: var(--fin-toque); padding: 0 var(--fin-espaco-1); border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-pill); background: var(--fin-superficie); color: var(--fin-texto); font-weight: 600; cursor: pointer; }
 .fin-pilltab[aria-pressed='true'] { border: 2px solid var(--fin-contorno); background: var(--fin-realce); color: var(--fin-titulo); }
+a.fin-btn { text-decoration: none; }
+
+/* ---- casca do app independente (não faz parte do módulo) ---- */
+.fin-narrow { max-width: 440px; }
+.fin-brand { font-weight: 800; color: var(--fin-titulo); text-align: center; font-size: var(--fin-fs-titulo-3); }
+.fin-shell { padding-bottom: 0; }
+.fin-shellbar { position: sticky; top: 0; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fin-espaco-1) var(--fin-espaco-2); padding: var(--fin-espaco-1) var(--fin-espaco-2); background: var(--fin-superficie); border-bottom: 1px solid var(--fin-borda); }
+.fin-shellbar__name { color: var(--fin-titulo); }
+.fin-shellbar select { min-height: var(--fin-toque); border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-sm); background: var(--fin-superficie); color: var(--fin-texto); padding: 0 var(--fin-espaco-1); font-family: inherit; font-size: var(--fin-fs-corpo); max-width: 100%; }
+.fin-shellbar__nav { display: flex; gap: var(--fin-espaco-1); flex-wrap: wrap; }
+.fin-shellbar__link { display: inline-flex; align-items: center; min-height: var(--fin-toque); padding: 0 var(--fin-espaco-2); border-radius: var(--fin-raio-pill); border: 0; background: transparent; color: var(--fin-contorno); font-weight: 700; text-decoration: none; cursor: pointer; font-family: inherit; font-size: var(--fin-fs-corpo); }
+.fin-shellbar__link.active { background: var(--fin-realce); }
+.fin-linkbox { word-break: break-all; padding: var(--fin-espaco-1) var(--fin-espaco-2); border: 1px dashed var(--fin-borda); border-radius: var(--fin-raio-sm); background: var(--fin-superficie); }

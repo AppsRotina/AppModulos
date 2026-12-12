@@ -7,7 +7,11 @@
     "db:start": "supabase start",
     "db:status": "supabase status",
     "db:stop": "supabase stop",
-    "db:test": "node supabase/tests/modules/financas-e2e.mjs"
+    "db:test": "node supabase/tests/modules/financas-e2e.mjs",
+    "bot:mocks": "node supabase/tests/scripts/bot-mocks.mjs",
+    "bot:serve": "supabase functions serve --env-file supabase/functions/.env.local",
+    "bot:test": "node supabase/tests/modules/financas-bot-e2e.mjs",
+    "backup": "node scripts/export-financas.mjs"
   },
   "devDependencies": {
     "supabase": "^3.6.0"

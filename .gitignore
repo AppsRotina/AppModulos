@@ -6,3 +6,6 @@ tsconfig.tsbuildinfo
 supabase/.temp
 supabase/.branches
 .vercel
+
+backup-financas-*.json
+exports/

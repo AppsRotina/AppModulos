@@ -5,19 +5,19 @@
  */
 .fin-root {
   /* marca */
-  --fin-roxo: #240045; --fin-roxo-2: #380764; --fin-rosa: #ee108c; --fin-rosa-claro: #ff63ba;
+  --fin-roxo: #240045; --fin-roxo-2: #380764; --fin-destaque: #0f766e; --fin-destaque-claro: #5eead4;
   --fin-lilas: #987fdd; --fin-lilas-claro: #eaa8fe; --fin-lilas-escuro: #bf6dd8;
-  --fin-lilas-palido: #f2eefb; --fin-rosa-palido: #fdeaf5; --fin-borda-roxo: #d6c8f2;
+  --fin-lilas-palido: #f2eefb; --fin-destaque-palido: #f0fdfa; --fin-borda-roxo: #d6c8f2;
   --fin-branco: #ffffff; --fin-bg: #f8fafc; --fin-tinta: #0f172a; --fin-tinta-2: #475569;
   --fin-apoio-escuro: #c9b6e8;
 
   /* tema claro (padrão) */
   --fin-fundo: #f8fafc; --fin-superficie: #ffffff; --fin-realce: #f2eefb;
   --fin-borda: #d6c8f2; --fin-titulo: #240045; --fin-texto: #0f172a;
-  --fin-texto-apoio: #475569; --fin-acao: #ee108c; --fin-acao-pressionada: #c70b76;
+  --fin-texto-apoio: #475569; --fin-acao: #0f766e; --fin-acao-pressionada: #115e59;
   --fin-acao-texto: #ffffff; --fin-contorno: #240045; --fin-icone: #240045;
-  --fin-icone-ativo: #ee108c; --fin-foco: #240045; --fin-erro: #b42318; --fin-sucesso: #0f7a4d;
-  --fin-selo-fundo: #fdeaf5; --fin-selo-texto: #ee108c;
+  --fin-icone-ativo: #0f766e; --fin-foco: #240045; --fin-erro: #b42318; --fin-sucesso: #0f7a4d;
+  --fin-selo-fundo: #f0fdfa; --fin-selo-texto: #0f766e;
 
   /* espaço, raio, tamanhos */
   --fin-espaco-meio: 0.25rem; --fin-espaco-1: 0.5rem; --fin-espaco-2: 1rem; --fin-espaco-3: 1.5rem;
@@ -49,8 +49,8 @@
   --fin-fundo: #240045; --fin-superficie: #380764; --fin-realce: #4b2a78;
   --fin-borda: #5b3a8c; --fin-titulo: #ffffff; --fin-texto: #ffffff;
   --fin-texto-apoio: #c9b6e8; --fin-contorno: #ffffff; --fin-icone: #eaa8fe;
-  --fin-icone-ativo: #ff63ba; --fin-foco: #eaa8fe; --fin-erro: #ff9a8f; --fin-sucesso: #6ee7b7;
-  --fin-selo-fundo: #4b2a78; --fin-selo-texto: #ff63ba;
+  --fin-icone-ativo: #5eead4; --fin-foco: #eaa8fe; --fin-erro: #ff9a8f; --fin-sucesso: #6ee7b7;
+  --fin-selo-fundo: #4b2a78; --fin-selo-texto: #5eead4;
 }
 
 /* tema escuro: segue o sistema quando a pessoa não escolheu */
@@ -59,7 +59,7 @@
     --fin-fundo: #240045; --fin-superficie: #380764; --fin-realce: #4b2a78;
     --fin-borda: #5b3a8c; --fin-titulo: #ffffff; --fin-texto: #ffffff;
     --fin-texto-apoio: #c9b6e8; --fin-contorno: #ffffff; --fin-icone: #eaa8fe;
-    --fin-icone-ativo: #ff63ba; --fin-foco: #eaa8fe; --fin-erro: #ff9a8f; --fin-sucesso: #6ee7b7;
-    --fin-selo-fundo: #4b2a78; --fin-selo-texto: #ff63ba;
+    --fin-icone-ativo: #5eead4; --fin-foco: #eaa8fe; --fin-erro: #ff9a8f; --fin-sucesso: #6ee7b7;
+    --fin-selo-fundo: #4b2a78; --fin-selo-texto: #5eead4;
   }
 }

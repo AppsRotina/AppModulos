@@ -31,7 +31,7 @@ describe('tokens.css espelha tokens.ts', () => {
   it('cores da marca', () => {
     const b = block('.fin-root');
     expect(decl(b, '--fin-roxo')).toBe(brand.roxo);
-    expect(decl(b, '--fin-rosa')).toBe(brand.rosa);
+    expect(decl(b, '--fin-destaque')).toBe(brand.destaque);
     expect(decl(b, '--fin-apoio-escuro')).toBe(brand.apoioEscuro);
   });
   it('espaço em múltiplos de 8 (meio passo de 4 só entre ícone e rótulo)', () => {

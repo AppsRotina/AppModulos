@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Category, type FeeRule } from '../api';
 import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } from '../money';
@@ -24,12 +24,14 @@ export function Contas({ org, can, version, bump }: PageProps) {
   const [confirmDelete, setConfirmDelete] = useState<Category | null>(null);
   const [acc, setAcc] = useState({ name: '', bank: '', kind: 'corrente', initial: '' });
   const [cat, setCat] = useState({ name: '', direction: 'saida', nature: 'variavel' });
+  const tgLink = useLoad(() => (user && can('financas.transaction.read') ? api.telegramLinked(user.id) : Promise.resolve({ data: [] as { telegram_user_id: number }[], error: null as null })), [org, version, user?.id]);
+  const [tgCode, setTgCode] = useState<string | null>(null);
   const [fee, setFee] = useState({ method: 'credito', installments: '1', rate: '' });
   const [confirmFee, setConfirmFee] = useState<FeeRule | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
 
-  if (accounts.loading || balances.loading || cats.loading || fees.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
-  const err = accounts.error ?? balances.error ?? cats.error ?? fees.error;
+  if (accounts.loading || balances.loading || cats.loading || fees.loading || tgLink.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
+  const err = accounts.error ?? balances.error ?? cats.error ?? fees.error ?? tgLink.error;
   if (err) return <Estado kind="erro" action={<Botao onClick={() => { accounts.reload(); balances.reload(); cats.reload(); fees.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
 
   const balanceOf = new Map((balances.data ?? []).map((b) => [b.account_id, b.balance_cents]));
@@ -70,6 +72,19 @@ export function Contas({ org, can, version, bump }: PageProps) {
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
     setPanel(null); setDone(T.contas.catSaved); reloadAll();
+  };
+
+  const connectTelegram = async () => {
+    setDone(null); setFormError(null);
+    const res = await api.createTelegramCode(org);
+    if (res.error !== null) { setFormError(res.error); return; }
+    setTgCode(res.data);
+  };
+  const disconnectTelegram = async () => {
+    setDone(null); setFormError(null);
+    const res = await api.unlinkTelegram();
+    if (res.error !== null) { setFormError(res.error); return; }
+    setTgCode(null); setDone(T.telegram.disconnected); tgLink.reload();
   };
 
   const submitFee = async (e: FormEvent) => {
@@ -259,6 +274,32 @@ export function Contas({ org, can, version, bump }: PageProps) {
                 </li>
               ))}
             </ul>
+          )}
+        </Card>
+      ) : null}
+
+      {can('financas.transaction.read') ? (
+        <Card>
+          <h2>{T.telegram.title}</h2>
+          <p className="fin-muted">{T.telegram.intro}</p>
+          {(tgLink.data ?? []).length > 0 ? (
+            <>
+              <p>{T.telegram.connected}</p>
+              <div className="fin-row"><Botao onClick={disconnectTelegram}>{T.telegram.disconnect}</Botao></div>
+            </>
+          ) : tgCode ? (
+            <div className="fin-stack">
+              <strong>{T.telegram.codeTitle}</strong>
+              <p>{T.telegram.codeHow}</p>
+              <p className="fin-saldo" aria-label={tgCode.split('').join(' ')}>/start {tgCode}</p>
+              <div className="fin-row">
+                {import.meta.env.VITE_TELEGRAM_BOT_USERNAME ? <a className="fin-btn fin-btn--secundario" href={`https://t.me/${import.meta.env.VITE_TELEGRAM_BOT_USERNAME}?start=${tgCode}`} target="_blank" rel="noreferrer">{T.telegram.openBot}</a> : null}
+                <Botao onClick={connectTelegram}>{T.telegram.newCode}</Botao>
+                <Botao onClick={() => tgLink.reload()}>{T.telegram.done}</Botao>
+              </div>
+            </div>
+          ) : (
+            <div className="fin-row"><Botao icon={Send} onClick={connectTelegram}>{T.telegram.connect}</Botao></div>
           )}
         </Card>
       ) : null}
