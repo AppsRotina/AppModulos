@@ -9,6 +9,7 @@ import '@fontsource/sora/700.css';
 import '@fontsource/sora/800.css';
 import '../modules/financas/theme/tokens.css';
 import '../modules/financas/financas.css';
+import './shell.css';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';

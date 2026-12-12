@@ -196,6 +196,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
         </Card>
       ) : null}
 
+      <div className="fin-cols2">
       <Card>
         <div className="fin-between">
           <h2>{T.contas.accounts}</h2>
@@ -333,6 +334,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
           </div>
         ))}
       </Card>
+      </div>
     </div>
   );
 }

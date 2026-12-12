@@ -72,36 +72,38 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
         </>
       ) : (
         <>
+          <div className="fin-cols2">
           <Card>
-            <h2>{T.inicio.byCategory}</h2>
-            {byCat.length === 0 ? <p className="fin-muted">{T.inicio.noExpenses}</p> : (
+              <h2>{T.inicio.byCategory}</h2>
+              {byCat.length === 0 ? <p className="fin-muted">{T.inicio.noExpenses}</p> : (
+                <ul className="fin-lista">
+                  {byCat.map((c) => (
+                    <li key={c.category} className="fin-item">
+                      <div className="fin-item__topo">
+                        <span className="fin-item__nome">{c.category}</span>
+                        <Valor direction="saida" cents={c.totalCents} withIcon={false} />
+                      </div>
+                      <div className="fin-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round((100 * c.totalCents) / maxCat))}%` }} /></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <Card>
+              <h2>{T.inicio.recent}</h2>
               <ul className="fin-lista">
-                {byCat.map((c) => (
-                  <li key={c.category} className="fin-item">
+                {rows.slice(0, 5).map((r) => (
+                  <li key={r.id} className="fin-item">
                     <div className="fin-item__topo">
-                      <span className="fin-item__nome">{c.category}</span>
-                      <Valor direction="saida" cents={c.totalCents} withIcon={false} />
+                      <span className="fin-item__nome">{r.description || (r.category_id ? catName.get(r.category_id) : null) || T.lanc.noCategory}</span>
+                      <Valor direction={r.direction} cents={r.amount_cents} />
                     </div>
-                    <div className="fin-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round((100 * c.totalCents) / maxCat))}%` }} /></div>
+                    <span className="fin-legenda">{r.occurred_on.split('-').reverse().join('/')}</span>
                   </li>
                 ))}
               </ul>
-            )}
-          </Card>
-          <Card>
-            <h2>{T.inicio.recent}</h2>
-            <ul className="fin-lista">
-              {rows.slice(0, 5).map((r) => (
-                <li key={r.id} className="fin-item">
-                  <div className="fin-item__topo">
-                    <span className="fin-item__nome">{r.description || (r.category_id ? catName.get(r.category_id) : null) || T.lanc.noCategory}</span>
-                    <Valor direction={r.direction} cents={r.amount_cents} />
-                  </div>
-                  <span className="fin-legenda">{r.occurred_on.split('-').reverse().join('/')}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+            </Card>
+          </div>
         </>
       )}
     </div>
