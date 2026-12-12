@@ -2,13 +2,16 @@ import { useState, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, useLoad, type FeeRule, type StockItem } from '../api';
 import { daysBetween, isValidIsoDate, todayIso } from '../dates';
-import { feeCents, formatBasisPoints, formatCents, formatSignedCents, parseMoneyToCents, tradeDiffCents } from '../money';
-import { PAYMENT_METHODS, profitOf } from '../financasRules';
+import { addMonthsIso, PAYMENT_METHODS, profitOf, splitInstallments } from '../financasRules';
+import { feeCents, formatBasisPoints, formatCents, formatSignedCents, parseMoneyToCents } from '../money';
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
+import { TrocaForm } from './TrocaForm';
 import type { PageProps } from './types';
 
 type Panel = { kind: 'add' } | { kind: 'sell'; item: StockItem } | { kind: 'trade'; item: StockItem } | null;
+
+const centsToInput = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
 
 export function Estoque({ org, can, version, bump }: PageProps) {
   const stock = useLoad(() => api.stock(org), [org, version]);
@@ -25,11 +28,11 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [add, setAdd] = useState({ name: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
   const [addErr, setAddErr] = useState<Record<string, string>>({});
   // formulário de venda
-  const [sell, setSell] = useState({ price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1' });
+  const [sell, setSell] = useState({
+    price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1',
+    term: false, entry: '', termCount: '2', firstDue: addMonthsIso(todayIso(), 1),
+  });
   const [sellErr, setSellErr] = useState<Record<string, string>>({});
-  // formulário de troca
-  const [trade, setTrade] = useState({ name: '', identifier: '', given: '', received: '', customer: '', date: todayIso(), account: '' });
-  const [tradeErr, setTradeErr] = useState<Record<string, string>>({});
 
   if (stock.loading || accounts.loading || fees.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
   const err = stock.error ?? accounts.error ?? fees.error;
@@ -48,19 +51,12 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const openSell = (item: StockItem) => {
     setDone(null); setFormError(null); setSellErr({});
     setSell({
-      price: item.asking_price_cents !== null ? `${Math.floor(item.asking_price_cents / 100)},${String(item.asking_price_cents % 100).padStart(2, '0')}` : '',
-      date: todayIso(), customer: '', method: 'pix', account: defaultAccount, installments: '1',
+      price: item.asking_price_cents !== null ? centsToInput(item.asking_price_cents) : '', date: todayIso(), customer: '',
+      method: 'pix', account: defaultAccount, installments: '1', term: false, entry: '', termCount: '2', firstDue: addMonthsIso(todayIso(), 1),
     });
     setPanel({ kind: 'sell', item });
   };
-  const openTrade = (item: StockItem) => {
-    setDone(null); setFormError(null); setTradeErr({});
-    setTrade({
-      name: '', identifier: '', received: '', customer: '', date: todayIso(), account: defaultAccount,
-      given: item.asking_price_cents !== null ? `${Math.floor(item.asking_price_cents / 100)},${String(item.asking_price_cents % 100).padStart(2, '0')}` : '',
-    });
-    setPanel({ kind: 'trade', item });
-  };
+  const openTrade = (item: StockItem) => { setDone(null); setFormError(null); setPanel({ kind: 'trade', item }); };
 
   const submitAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -92,6 +88,11 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     const price = parseMoneyToCents(sell.price);
     if (price === null) errs.price = T.errors.price;
     if (!isValidIsoDate(sell.date)) errs.date = T.errors.date;
+    const entry = sell.term ? (sell.entry.trim() === '' ? 0 : parseMoneyToCents(sell.entry)) : null;
+    if (sell.term) {
+      if (entry === null || (price !== null && entry >= price)) errs.entry = T.estoque.termErrEntry;
+      if (!isValidIsoDate(sell.firstDue)) errs.firstDue = T.errors.date;
+    }
     setSellErr(errs);
     if (Object.keys(errs).length > 0 || price === null) return;
     setSaving(true); setFormError(null);
@@ -99,34 +100,13 @@ export function Estoque({ org, can, version, bump }: PageProps) {
       _organization_id: org, _stock_item_id: panel.item.id, _price_cents: price, _sold_on: sell.date,
       _customer: sell.customer.trim() || null, _account_id: sell.account || null, _payment_method: sell.method,
       _installments: sell.method === 'credito' ? Number(sell.installments) : 1,
+      _entry_cents: sell.term ? entry : null,
+      _term_installments: sell.term ? Number(sell.termCount) : 0,
+      _first_due_on: sell.term ? sell.firstDue : null,
     });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
     setPanel(null); setDone(T.estoque.sellSaved); stock.reload(); bump();
-  };
-
-  const submitTrade = async (ev: FormEvent) => {
-    ev.preventDefault();
-    if (panel?.kind !== 'trade') return;
-    const errs: Record<string, string> = {};
-    const name = trade.name.trim();
-    if (name.length < 1 || name.length > 120) errs.name = T.troca.errName;
-    const given = parseMoneyToCents(trade.given);
-    const received = parseMoneyToCents(trade.received);
-    if (given === null) errs.given = T.troca.errValue;
-    if (received === null) errs.received = T.troca.errValue;
-    if (!isValidIsoDate(trade.date)) errs.date = T.errors.date;
-    setTradeErr(errs);
-    if (Object.keys(errs).length > 0 || given === null || received === null) return;
-    setSaving(true); setFormError(null);
-    const res = await api.registerTrade({
-      _organization_id: org, _out_item_id: panel.item.id, _in_name: name, _in_value_cents: received,
-      _out_value_cents: given, _in_identifier: trade.identifier.trim() || null, _traded_on: trade.date,
-      _customer: trade.customer.trim() || null, _account_id: trade.account || null,
-    });
-    setSaving(false);
-    if (res.error !== null) { setFormError(res.error); return; }
-    setPanel(null); setDone(T.troca.saved); stock.reload(); bump();
   };
 
   const doDelete = async () => {
@@ -141,10 +121,12 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   };
 
   const sellPrice = panel?.kind === 'sell' ? parseMoneyToCents(sell.price) : null;
+  const sellEntry = sell.term ? (sell.entry.trim() === '' ? 0 : parseMoneyToCents(sell.entry)) : null;
+  // taxa da maquininha incide sobre o que o cliente paga agora no cartão
+  const paidNow = sellPrice === null ? null : sell.term ? (sellEntry !== null && sellEntry < sellPrice ? sellEntry : null) : sellPrice;
   const sellInstallments = sell.method === 'credito' ? Number(sell.installments) : 1;
   const feeRule = (fees.data ?? []).find((f) => f.method === sell.method && f.installments === sellInstallments);
-  const tradeGiven = panel?.kind === 'trade' ? parseMoneyToCents(trade.given) : null;
-  const tradeReceived = panel?.kind === 'trade' ? parseMoneyToCents(trade.received) : null;
+  const termParts = sell.term && sellPrice !== null && sellEntry !== null && sellEntry < sellPrice ? splitInstallments(sellPrice - sellEntry, Number(sell.termCount)) : null;
 
   return (
     <div className="fin-stack">
@@ -222,13 +204,26 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               </Campo>
             </div>
             <Campo label={T.estoque.customer}>{(p) => <input {...p} maxLength={120} value={sell.customer} onChange={(e) => setSell({ ...sell, customer: e.target.value })} />}</Campo>
-            {sellPrice !== null && (sell.method === 'debito' || sell.method === 'credito') ? (
+
+            <label className="fin-check"><input type="checkbox" checked={sell.term} onChange={(e) => setSell({ ...sell, term: e.target.checked })} /><span>{T.estoque.term}</span></label>
+            {sell.term ? (
+              <div className="fin-grid2">
+                <Campo label={T.estoque.termEntry} error={sellErr.entry}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={sell.entry} onChange={(e) => setSell({ ...sell, entry: e.target.value })} />}</Campo>
+                <Campo label={T.estoque.termCount}>
+                  {(p) => <select {...p} value={sell.termCount} onChange={(e) => setSell({ ...sell, termCount: e.target.value })}>{Array.from({ length: 23 }, (_, i) => i + 2).map((k) => <option key={k} value={k}>{k}x</option>)}</select>}
+                </Campo>
+                <Campo label={T.estoque.termFirst} error={sellErr.firstDue}>{(p) => <input {...p} type="date" value={sell.firstDue} onChange={(e) => setSell({ ...sell, firstDue: e.target.value })} />}</Campo>
+              </div>
+            ) : null}
+            {termParts ? <p aria-live="polite"><strong>{T.estoque.termPreview}: </strong>{termParts.length}x {formatCents(termParts[0])}</p> : null}
+
+            {paidNow !== null && (sell.method === 'debito' || sell.method === 'credito') ? (
               feeRule
-                ? <p aria-live="polite"><strong>{T.taxas.preview} ({formatBasisPoints(feeRule.rate_bp)}): </strong>{formatSignedCents('saida', feeCents(sellPrice, feeRule.rate_bp))}</p>
+                ? <p aria-live="polite"><strong>{T.taxas.preview} ({formatBasisPoints(feeRule.rate_bp)}): </strong>{formatSignedCents('saida', feeCents(paidNow, feeRule.rate_bp))}</p>
                 : <p className="fin-muted">{T.taxas.noRule}</p>
             ) : null}
             {sellPrice !== null ? (() => {
-              const fee = feeRule ? feeCents(sellPrice, feeRule.rate_bp) : 0;
+              const fee = feeRule && paidNow !== null ? feeCents(paidNow, feeRule.rate_bp) : 0;
               const { profitCents, loss } = profitOf(sellPrice - fee, panel.item.cost_cents);
               return <p aria-live="polite"><strong>{loss ? T.vendas.loss : T.estoque.profitPreview}: </strong>{formatSignedCents(loss ? 'saida' : 'entrada', Math.abs(profitCents))}</p>;
             })() : null}
@@ -240,39 +235,11 @@ export function Estoque({ org, can, version, bump }: PageProps) {
       ) : null}
 
       {panel?.kind === 'trade' ? (
-        <Card>
-          <form className="fin-stack" onSubmit={submitTrade} noValidate>
-            <h2>{T.troca.title}: {panel.item.name}</h2>
-            <Campo label={T.troca.receivedName} hint={T.troca.receivedNameHint} error={tradeErr.name}>{(p) => <input {...p} maxLength={120} value={trade.name} onChange={(e) => setTrade({ ...trade, name: e.target.value })} />}</Campo>
-            <div className="fin-grid2">
-              <Campo label={T.troca.givenValue} error={tradeErr.given}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={trade.given} onChange={(e) => setTrade({ ...trade, given: e.target.value })} />}</Campo>
-              <Campo label={T.troca.receivedValue} error={tradeErr.received}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={trade.received} onChange={(e) => setTrade({ ...trade, received: e.target.value })} />}</Campo>
-              <Campo label={T.troca.identifier}>{(p) => <input {...p} maxLength={60} value={trade.identifier} onChange={(e) => setTrade({ ...trade, identifier: e.target.value })} />}</Campo>
-              <Campo label={T.troca.date} error={tradeErr.date}>{(p) => <input {...p} type="date" value={trade.date} onChange={(e) => setTrade({ ...trade, date: e.target.value })} />}</Campo>
-              <Campo label={T.troca.customer}>{(p) => <input {...p} maxLength={120} value={trade.customer} onChange={(e) => setTrade({ ...trade, customer: e.target.value })} />}</Campo>
-              <Campo label={T.troca.account}>
-                {(p) => (
-                  <select {...p} value={trade.account} onChange={(e) => setTrade({ ...trade, account: e.target.value })}>
-                    {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </select>
-                )}
-              </Campo>
-            </div>
-            {tradeGiven !== null && tradeReceived !== null ? (() => {
-              const diff = tradeDiffCents(tradeGiven, tradeReceived);
-              const res = profitOf(tradeGiven, panel.item.cost_cents);
-              return (
-                <div aria-live="polite" className="fin-stack">
-                  <p><strong>{diff > 0 ? T.troca.clientPays : diff < 0 ? T.troca.youPay : T.troca.noDiff}: </strong>{diff !== 0 ? formatSignedCents(diff > 0 ? 'entrada' : 'saida', Math.abs(diff)) : ''}</p>
-                  <p><strong>{res.loss ? T.vendas.loss : T.troca.result}: </strong>{formatSignedCents(res.loss ? 'saida' : 'entrada', Math.abs(res.profitCents))}</p>
-                </div>
-              );
-            })() : null}
-            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-            <Botao variant="principal" type="submit" disabled={saving}>{T.troca.save}</Botao>
-            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
-          </form>
-        </Card>
+        <TrocaForm
+          org={org} stock={stock.data ?? []} accounts={accounts.data ?? []} defaultAccount={defaultAccount} initialOutId={panel.item.id}
+          onDone={() => { setPanel(null); setDone(T.troca.saved); stock.reload(); bump(); }}
+          onCancel={() => setPanel(null)}
+        />
       ) : null}
 
       <label className="fin-check"><input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} /><span>{T.estoque.showSold}</span></label>

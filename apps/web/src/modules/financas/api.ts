@@ -22,13 +22,24 @@ export interface StockItem {
 export interface SaleProfit {
   sale_id: string; sold_on: string; customer: string | null; payment_method: string | null;
   item_name: string; sale_price_cents: number; cost_snapshot_cents: number; profit_cents: number;
-  fee_cents: number; installments: number;
+  fee_cents: number; installments: number; open_cents: number;
 }
 export interface FeeRule { id: string; method: 'debito' | 'credito'; installments: number; rate_bp: number }
 export interface TradeRow {
-  trade_id: string; traded_on: string; customer: string | null; out_name: string; in_name: string;
-  out_value_cents: number; in_value_cents: number; cash_diff_cents: number; out_cost_cents: number;
-  profit_cents: number; in_status: string;
+  trade_id: string; traded_on: string; customer: string | null; out_names: string | null; in_names: string | null;
+  out_cost_cents: number; cash_cents: number; basis_cents: number; realized_cents: number;
+  in_in_stock: number; in_total: number; open_cents: number;
+}
+export interface Installment {
+  installment_id: string; receivable_id: string; sale_id: string | null; trade_id: string | null; customer: string | null;
+  number: number; total_count: number; due_on: string; amount_cents: number; paid_on: string | null; title: string | null;
+}
+export interface DailySales { day: string; items_count: number; gross_cents: number; fee_cents: number; profit_cents: number }
+export interface ItemResult {
+  item_id: string; name: string; identifier: string | null; status: 'em_estoque' | 'vendido' | 'trocado';
+  acquired_via: 'compra' | 'troca'; acquired_on: string; cost_cents: number; sold_on: string | null;
+  asking_price_cents: number | null; sale_price_cents: number | null; fee_cents: number | null;
+  profit_cents: number | null; open_cents: number | null; origin_names: string | null; traded_for_names: string | null;
 }
 
 type Result<T> = { data: T; error: null } | { data: null; error: string };
@@ -56,6 +67,9 @@ export const api = {
   sales: (org: string) => run<SaleProfit[]>(supabase.from('financas_v_sales_profit').select('*').eq('organization_id', org).order('sold_on', { ascending: false }).limit(500)),
 
   fees: (org: string) => run<FeeRule[]>(supabase.from('financas_fee_rules').select('id,method,installments,rate_bp').eq('organization_id', org).order('method').order('installments')),
+  installments: (org: string) => run<Installment[]>(supabase.from('financas_v_installments').select('*').eq('organization_id', org).order('due_on').limit(1000)),
+  daily: (org: string) => run<DailySales[]>(supabase.from('financas_v_daily_sales').select('day,items_count,gross_cents,fee_cents,profit_cents').eq('organization_id', org).order('day', { ascending: false }).limit(366)),
+  itemResults: (org: string) => run<ItemResult[]>(supabase.from('financas_v_item_results').select('*').eq('organization_id', org).order('acquired_on', { ascending: false }).limit(500)),
   trades: (org: string) => run<TradeRow[]>(supabase.from('financas_v_trades').select('*').eq('organization_id', org).order('traded_on', { ascending: false }).limit(500)),
 
   insertTransaction: (row: Record<string, unknown>) => run(supabase.from('financas_transactions').insert(row).select('id')),
@@ -73,6 +87,8 @@ export const api = {
   registerSale: (args: Record<string, unknown>) => run(supabase.rpc('financas_register_sale', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
   registerTrade: (args: Record<string, unknown>) => run(supabase.rpc('financas_register_trade', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
   undoTrade: (org: string, tradeId: string) => run(supabase.rpc('financas_undo_trade', { _organization_id: org, _trade_id: tradeId }).then((r) => ({ data: r.error ? null : true, error: r.error }))),
+  receiveInstallment: (org: string, id: string, paidOn: string) => run(supabase.rpc('financas_receive_installment', { _organization_id: org, _installment_id: id, _paid_on: paidOn }).then((r) => ({ data: r.error ? null : true, error: r.error }))),
+  unreceiveInstallment: (org: string, id: string) => run(supabase.rpc('financas_unreceive_installment', { _organization_id: org, _installment_id: id }).then((r) => ({ data: r.error ? null : true, error: r.error }))),
   undoSale: (org: string, saleId: string) => run(supabase.rpc('financas_undo_sale', { _organization_id: org, _sale_id: saleId }).then((r) => ({ data: r.error ? null : true, error: r.error }))),
 };
 

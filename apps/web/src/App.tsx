@@ -40,7 +40,14 @@ export function App() {
   if (loading) return <p style={{ padding: 16 }}>Carregando...</p>;
   if (!user) return <Login />;
   if (!org.permissionsReady) return <p style={{ padding: 16 }}>Carregando...</p>;
-  if (!org.activeOrgId) return <p style={{ padding: 16 }}>Você ainda não participa de nenhuma organização.</p>;
+  if (!org.activeOrgId) {
+    return (
+      <div style={{ padding: 16, display: 'grid', gap: 16, justifyItems: 'start' }}>
+        <p>Você ainda não participa de nenhuma organização.</p>
+        <button type="button" onClick={signOut} style={{ minHeight: 48 }}>Sair</button>
+      </div>
+    );
+  }
 
   return (
     <div>

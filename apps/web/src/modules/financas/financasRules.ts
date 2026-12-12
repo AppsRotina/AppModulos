@@ -100,3 +100,56 @@ export function profitOf(priceCents: number, costCents: number): { profitCents: 
   const profitCents = priceCents - costCents;
   return { profitCents, loss: profitCents < 0 };
 }
+
+// ---------------------------------------------------------------------------
+// Troca com custo herdado, parcelas a receber (espelham as funções do banco)
+// ---------------------------------------------------------------------------
+
+/**
+ * Custo herdado de uma troca: soma do custo dos aparelhos que saíram, menos o
+ * dinheiro que o cliente pagou (ou mais o que nós pagamos: `cashCents` negativo).
+ * Se o cliente pagou mais do que os aparelhos custaram, o excedente é ganho da troca.
+ */
+export function tradeBasis(outCostsCents: readonly number[], cashCents: number): { basisCents: number; realizedCents: number } {
+  const cost = outCostsCents.reduce((s, c) => s + c, 0);
+  return { basisCents: Math.max(0, cost - cashCents), realizedCents: Math.max(0, cashCents - cost) };
+}
+
+/**
+ * Reparte um valor em centavos entre itens, em proporção a pesos (valores de
+ * referência). Só inteiros: a soma sempre fecha. Pesos todos zero: partes iguais.
+ * Sobras de centavo vão, uma a uma, para os primeiros itens.
+ */
+export function allocateCents(totalCents: number, weights: readonly number[]): number[] {
+  if (weights.length === 0) return [];
+  const allZero = weights.every((w) => w === 0);
+  const ws = allZero ? weights.map(() => 1) : weights;
+  const sum = ws.reduce((s, w) => s + w, 0);
+  const out = ws.map((w) => Number((BigInt(totalCents) * BigInt(w)) / BigInt(sum)));
+  let rest = totalCents - out.reduce((s, v) => s + v, 0);
+  for (let i = 0; rest > 0; i++, rest--) out[i] += 1;
+  return out;
+}
+
+/** Divide um valor em N parcelas iguais; os centavos que sobram vão para as primeiras. */
+export function splitInstallments(totalCents: number, n: number): number[] {
+  const base = Math.floor(totalCents / n);
+  const extra = totalCents % n;
+  return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/** Soma meses a uma data AAAA-MM-DD, sem estourar o fim do mês (31/01 + 1 mês = 28/02). */
+export function addMonthsIso(iso: string, months: number): string {
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7)) - 1 + months;
+  const d = Number(iso.slice(8, 10));
+  const ny = y + Math.floor(m / 12);
+  const nm = ((m % 12) + 12) % 12;
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+
+/** Vencimentos mensais das parcelas, a partir do primeiro. */
+export function installmentDueDates(firstDueIso: string, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => addMonthsIso(firstDueIso, i));
+}

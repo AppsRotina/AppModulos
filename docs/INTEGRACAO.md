@@ -13,7 +13,7 @@ vendedores), usado só como referência de regras e tabelas.
 | Origem neste projeto | Destino no appBase | Observação |
 |---|---|---|
 | `apps/web/src/modules/financas/` (pasta inteira) | `apps/web/src/modules/financas/` | manifest, telas, regras, tokens e testes |
-| `supabase/migrations/20261201000001_financas_module.sql` e `20261202000001_financas_trades_fees.sql` | `supabase/migrations/` | as duas migrações do módulo, nesta ordem |
+| `supabase/migrations/20261201000001_financas_module.sql`, `20261202000001_financas_trades_fees.sql` e `20261203000001_financas_trades_v2_receivables.sql` | `supabase/migrations/` | as três migrações do módulo, nesta ordem |
 | `supabase/tests/modules/financas-e2e.mjs` | `supabase/tests/modules/` | trocar a porta da API (`API=http://127.0.0.1:54321`) |
 | `apps/web/src/modules/financas/i18n-pt-BR.financas.json` | mesclar em `i18n/locales/pt-BR.json` | só as chaves do manifest |
 
@@ -81,12 +81,14 @@ npm run dev                        # http://127.0.0.1:5174
 
 ## 8. O que ficou de fora
 
-Bot do Telegram, offline, venda a prazo (fiado), dinheiro do cartão caindo dias depois (a taxa é descontada na hora da venda e a entrada é lançada no dia da venda, pelo valor bruto), importação de
+Bot do Telegram, offline, dinheiro do cartão caindo dias depois (a taxa é descontada na hora da venda e a entrada é lançada no dia da venda, pelo valor bruto), multa ou juros em parcela atrasada, importação de
 extrato (OFX/CSV), Open Finance e lançamentos recorrentes.
 
 ## 9. Regras de taxas e trocas
 
 - Taxa em pontos-base inteiros (1% = 100), por forma (débito ou crédito) e número de parcelas. Débito só à vista.
 - Venda no cartão: o banco calcula a taxa (arredonda ao centavo mais próximo, só com inteiros), lança uma saída "Taxas de maquininha" ligada à venda e o lucro já sai descontado. Sem taxa cadastrada para a forma e as parcelas, a taxa é zero.
-- Troca: a diferença é sempre valor do item que saiu menos valor do que entrou, calculada no banco. O item recebido entra no estoque com custo igual ao valor atribuído na troca. Desfazer a troca só é possível enquanto o item recebido ainda estiver no estoque.
+- Troca (v2, custo herdado): vários aparelhos saem e vários entram. O custo dos recebidos é a soma do custo dos que saíram menos o dinheiro que o cliente pagou (ou mais o que você pagou), repartido pelo valor de referência de cada recebido, só com inteiros (as sobras de centavo vão para os primeiros). O lucro aparece quando o recebido é vendido. Se o cliente pagou mais do que os aparelhos custaram, o excedente é registrado como ganho da troca. Desfazer só vale enquanto todos os recebidos estiverem no estoque e sem parcela recebida.
 - As categorias "Taxas de maquininha" e "Trocas" são criadas sozinhas se a organização ainda não tiver.
+- Venda parcelada (a receber): entrada na hora mais N parcelas mensais (até 24). As parcelas dividem o saldo em partes iguais, com as sobras de centavo nas primeiras. Cada parcela recebida vira uma entrada na conta, na data do recebimento. A taxa da maquininha incide só sobre o que o cliente paga na hora no cartão. O mesmo vale para o dinheiro que o cliente paga numa troca. Desfazer venda ou troca é bloqueado se houver parcela recebida (desfaça o recebimento antes).
+- Relatórios no banco (views com RLS de quem consulta): `financas_v_daily_sales` (vendas por dia), `financas_v_item_results` (resultado e origem por aparelho), `financas_v_installments` (parcelas), `financas_v_trades`.
