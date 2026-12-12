@@ -56,6 +56,16 @@ Em **Authentication**:
 
 Daí em diante, cada vez que o código novo for enviado ao GitHub (`push`), a Vercel publica a versão nova sozinha.
 
+### Se a Vercel não mostra o repositório `financas` para publicar
+Isso é comum e quase sempre é **permissão do GitHub**, não defeito do app. O repositório é **privado**, então a Vercel só enxerga se você der acesso a ele:
+1. Na Vercel, **Add New → Project**. Em **Import Git Repository**, confira que a conta do GitHub mostrada é `cursorotinaplanejada-ai` (a dona do repositório). Se for outra conta, troque pela certa.
+2. Se a lista estiver vazia, toque em **Adjust GitHub App Permissions** (ou **Configure GitHub App**). O GitHub abre.
+3. Em **Repository access**, escolha **Only select repositories**, marque `financas` e toque em **Save**.
+4. Volte à Vercel e atualize a página. O repositório aparece com o botão **Import**.
+5. Em **Root Directory**, escolha `apps/web` e preencha as três variáveis, como acima.
+
+Se ainda assim não aparecer, tente: **Vercel → Account Settings → Authentication** (ou **Git Integrations**) e confirme que o GitHub certo está conectado. Como último recurso, dá para publicar sem o GitHub, pelo terminal: dentro da pasta `apps/web`, rode `npx vercel`, entre na conta quando o navegador abrir e responda às perguntas. Depois, para a versão final, `npx vercel --prod`.
+
 ## Passo 5. Primeiro uso
 1. Abra o endereço no celular. Toque em **Criar minha conta**.
 2. Crie **a sua loja** (nome da loja). O app prepara a conta principal e as categorias.
