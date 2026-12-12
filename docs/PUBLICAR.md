@@ -21,17 +21,28 @@ quando você me autorizar por escrito.
 ## Passo 2. Criar as tabelas (você, no navegador: o jeito mais simples)
 No painel do seu projeto no Supabase:
 1. No menu da esquerda, abra **SQL Editor** e toque em **New query**.
-2. Abra o arquivo `supabase/cloud/1-base.sql` do projeto (no seu computador ou no GitHub, botão **Raw**), copie **tudo** e cole no editor.
-3. Toque em **Run**. Espere terminar e aparecer **Success**. Se o Supabase perguntar sobre "operações destrutivas" (por causa de comandos `DROP ... IF EXISTS`), pode confirmar: o projeto está vazio.
-4. Repita com `2-financas.sql` e depois `3-app.sql`, **nesta ordem**, uma vez cada.
+2. Abra o primeiro arquivo da pasta `supabase/cloud` (no seu computador, com o Bloco de Notas, ou no GitHub, no botão **Raw**), copie **tudo** e cole no editor.
+3. Toque em **Run** e espere aparecer **Success**. Se o Supabase perguntar sobre "operações destrutivas" (por causa de comandos `DROP ... IF EXISTS`), pode confirmar: o projeto está vazio.
+4. Repita com os próximos arquivos, **nesta ordem**, um de cada vez:
 
-Pronto: as tabelas, as regras de acesso e o módulo de finanças estão criados. Se alguma parte der erro, **me mande só a mensagem de erro** (sem senhas). Rodar uma parte duas vezes pode dar erro de "já existe": se acontecer, apague o projeto e crie outro, ou me chame.
+| Ordem | Arquivo |
+|---|---|
+| 1 | `1-base.sql` |
+| 2 | `2a-financas-modulo.sql` |
+| 3 | `2b-taxas-e-trocas.sql` |
+| 4 | `2c-parcelas-e-relatorios.sql` |
+| 5 | `2d-telegram.sql` |
+| 6 | `3-app.sql` |
 
-Testei esses três arquivos do zero num banco vazio, sem nenhum erro.
+5. **Confira:** rode `select count(*) from public.permissions where module = 'financas';`. O resultado tem que ser **24**.
 
-> **Alternativa pelo terminal** (se preferir): `npx supabase login`, `npx supabase link --project-ref SEU_PROJECT_REF` e `npx supabase db push`. Faz o mesmo. Se usar o terminal, não rode os três arquivos do SQL Editor.
+Se algum arquivo der erro, **pare nele e me mande só a mensagem em vermelho** (sem senhas). Não pule para o próximo. Se um arquivo deu erro, o Supabase desfaz o que ele fez, então dá para rodar o mesmo arquivo de novo depois do ajuste. Só não rode duas vezes um arquivo que já deu **Success**.
+
+Testei esses seis arquivos, na ordem, num banco vazio, sem nenhum erro.
+
+> **Alternativa pelo terminal** (se preferir): `npx supabase login`, `npx supabase link --project-ref SEU_PROJECT_REF` e `npx supabase db push`. Faz o mesmo. Se usar o terminal, não rode os arquivos do SQL Editor.
 >
-> Os três arquivos são gerados por `node scripts/build-cloud-sql.mjs` a partir das migrações. Se algo mudar no banco, eu gero de novo.
+> Os arquivos são gerados por `node scripts/build-cloud-sql.mjs` a partir das migrações. Se algo mudar no banco, eu gero de novo.
 
 ## Passo 3. Ajustar o login (você, no painel do Supabase)
 Em **Authentication**:

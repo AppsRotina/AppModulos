@@ -1,7 +1,7 @@
 -- =============================================================================
 -- APP FINANÇAS, parte 1-base: Base: usuários, lojas, papéis, permissões, convites e planos
 -- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.
--- Rode as partes em ordem (1, 2 e 3), uma vez cada, num projeto NOVO e vazio.
+-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d e 3, uma vez cada, num projeto NOVO e vazio.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
