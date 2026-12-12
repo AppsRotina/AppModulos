@@ -375,6 +375,12 @@ const oddInst = await rows(await call(`/rest/v1/financas_v_installments?sale_id=
 check("R$ 1.000,01 em 3 parcelas: 333,34 + 333,34 + 333,33 (soma fecha)", oddInst.map((i) => i.amount_cents).join() === "33334,33334,33333", oddInst.map((i) => i.amount_cents).join());
 check("a data do primeiro vencimento é um mês depois da venda quando não informada", (await rows(await call(`/rest/v1/financas_v_installments?sale_id=eq.${saleOdd}&number=eq.1&select=due_on`, { token: owner.token })))[0]?.due_on === "2027-01-10");
 
+const once = await mkItem("Fiado em 1 data", 20000, null);
+r = await rpc("financas_register_sale", { _organization_id: orgId, _stock_item_id: once, _price_cents: 50000, _sold_on: "2026-12-11", _entry_cents: 0, _term_installments: 1, _first_due_on: "2026-12-30" }, member.token);
+const saleOnce = await json(r);
+const onceInst = await rows(await call(`/rest/v1/financas_v_installments?sale_id=eq.${saleOnce}&select=amount_cents,due_on,total_count`, { token: owner.token }));
+check("venda a prazo em 1 parcela (fiado): R$ 500,00 vencendo no dia 30, nada entra na hora", onceInst.length === 1 && onceInst[0].amount_cents === 50000 && onceInst[0].due_on === "2026-12-30" && (await rows(await call(`/rest/v1/financas_transactions?sale_id=eq.${saleOnce}&select=id`, { token: owner.token }))).length === 0, JSON.stringify(onceInst));
+
 const daily = (await rows(await call(`/rest/v1/financas_v_daily_sales?organization_id=eq.${orgId}&day=eq.2026-12-06&select=items_count,gross_cents,fee_cents,profit_cents`, { token: viewer.token })))[0];
 check("vendas por dia: 1 aparelho, R$ 333,67, taxa R$ 5,01, lucro R$ 228,66", daily?.items_count === 1 && daily?.gross_cents === 33367 && daily?.fee_cents === 501 && daily?.profit_cents === 22866, JSON.stringify(daily));
 check("pessoa de fora não vê vendas por dia", (await rows(await call(`/rest/v1/financas_v_daily_sales?organization_id=eq.${orgId}&select=day`, { token: outsider.token }))).length === 0);

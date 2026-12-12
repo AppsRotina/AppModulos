@@ -26,7 +26,7 @@ export function TrocaForm({ org, stock, accounts, defaultAccount, initialOutId, 
   const [cash, setCash] = useState('');
   const [term, setTerm] = useState(false);
   const [entry, setEntry] = useState('');
-  const [n, setN] = useState('2');
+  const [n, setN] = useState('1');
   const [firstDue, setFirstDue] = useState(addMonthsIso(todayIso(), 1));
   const [date, setDate] = useState(todayIso());
   const [customer, setCustomer] = useState('');
@@ -145,7 +145,7 @@ export function TrocaForm({ org, stock, accounts, defaultAccount, initialOutId, 
               <div className="fin-grid2">
                 <Campo label={T.estoque.termEntry} error={errs.entry}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={entry} onChange={(e) => setEntry(e.target.value)} />}</Campo>
                 <Campo label={T.estoque.termCount}>
-                  {(p) => <select {...p} value={n} onChange={(e) => setN(e.target.value)}>{Array.from({ length: 12 }, (_, i) => i + 2).map((k) => <option key={k} value={k}>{k}x</option>)}</select>}
+                  {(p) => <select {...p} value={n} onChange={(e) => setN(e.target.value)}>{Array.from({ length: 24 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? T.estoque.termOnce : `${k}x`}</option>)}</select>}
                 </Campo>
                 <Campo label={T.estoque.termFirst} error={errs.firstDue}>{(p) => <input {...p} type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />}</Campo>
               </div>

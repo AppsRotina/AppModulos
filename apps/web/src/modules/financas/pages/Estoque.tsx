@@ -30,7 +30,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   // formulário de venda
   const [sell, setSell] = useState({
     price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1',
-    term: false, entry: '', termCount: '2', firstDue: addMonthsIso(todayIso(), 1),
+    term: false, entry: '', termCount: '1', firstDue: addMonthsIso(todayIso(), 1),
   });
   const [sellErr, setSellErr] = useState<Record<string, string>>({});
 
@@ -52,7 +52,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     setDone(null); setFormError(null); setSellErr({});
     setSell({
       price: item.asking_price_cents !== null ? centsToInput(item.asking_price_cents) : '', date: todayIso(), customer: '',
-      method: 'pix', account: defaultAccount, installments: '1', term: false, entry: '', termCount: '2', firstDue: addMonthsIso(todayIso(), 1),
+      method: 'pix', account: defaultAccount, installments: '1', term: false, entry: '', termCount: '1', firstDue: addMonthsIso(todayIso(), 1),
     });
     setPanel({ kind: 'sell', item });
   };
@@ -210,7 +210,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               <div className="fin-grid2">
                 <Campo label={T.estoque.termEntry} error={sellErr.entry}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={sell.entry} onChange={(e) => setSell({ ...sell, entry: e.target.value })} />}</Campo>
                 <Campo label={T.estoque.termCount}>
-                  {(p) => <select {...p} value={sell.termCount} onChange={(e) => setSell({ ...sell, termCount: e.target.value })}>{Array.from({ length: 23 }, (_, i) => i + 2).map((k) => <option key={k} value={k}>{k}x</option>)}</select>}
+                  {(p) => <select {...p} value={sell.termCount} onChange={(e) => setSell({ ...sell, termCount: e.target.value })}>{Array.from({ length: 24 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? T.estoque.termOnce : `${k}x`}</option>)}</select>}
                 </Campo>
                 <Campo label={T.estoque.termFirst} error={sellErr.firstDue}>{(p) => <input {...p} type="date" value={sell.firstDue} onChange={(e) => setSell({ ...sell, firstDue: e.target.value })} />}</Campo>
               </div>

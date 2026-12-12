@@ -121,6 +121,7 @@ export const T = {
     term: 'Receber em parcelas (a prazo)',
     termEntry: 'Entrada paga agora',
     termCount: 'Quantas parcelas',
+    termOnce: '1x (tudo em uma data)',
     termFirst: 'Primeiro vencimento',
     termPreview: 'Parcelas a receber',
     termErrEntry: 'A entrada precisa ser menor que o preço da venda.',
