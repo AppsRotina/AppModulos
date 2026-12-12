@@ -1,0 +1,297 @@
+import { useState, type FormEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../../../auth/AuthProvider';
+import { api, useLoad, type Category, type FeeRule } from '../api';
+import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } from '../money';
+import { T } from '../texts';
+import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
+import type { PageProps } from './types';
+
+type Panel = 'conta' | 'categoria' | 'taxa' | null;
+const KINDS = ['corrente', 'poupanca', 'carteira', 'cartao', 'investimento'] as const;
+
+export function Contas({ org, can, version, bump }: PageProps) {
+  const { user } = useAuth();
+  const accounts = useLoad(() => api.accounts(org), [org, version]);
+  const balances = useLoad(() => api.balances(org), [org, version]);
+  const cats = useLoad(() => api.categories(org), [org, version]);
+  const fees = useLoad(() => (can('financas.fee.read') ? api.fees(org) : Promise.resolve({ data: [] as FeeRule[], error: null as null })), [org, version]);
+
+  const [panel, setPanel] = useState<Panel>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Category | null>(null);
+  const [acc, setAcc] = useState({ name: '', bank: '', kind: 'corrente', initial: '' });
+  const [cat, setCat] = useState({ name: '', direction: 'saida', nature: 'variavel' });
+  const [fee, setFee] = useState({ method: 'credito', installments: '1', rate: '' });
+  const [confirmFee, setConfirmFee] = useState<FeeRule | null>(null);
+  const [errs, setErrs] = useState<Record<string, string>>({});
+
+  if (accounts.loading || balances.loading || cats.loading || fees.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
+  const err = accounts.error ?? balances.error ?? cats.error ?? fees.error;
+  if (err) return <Estado kind="erro" action={<Botao onClick={() => { accounts.reload(); balances.reload(); cats.reload(); fees.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
+
+  const balanceOf = new Map((balances.data ?? []).map((b) => [b.account_id, b.balance_cents]));
+  const reloadAll = () => { accounts.reload(); balances.reload(); cats.reload(); fees.reload(); bump(); };
+
+  const submitAccount = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const next: Record<string, string> = {};
+    const name = acc.name.trim();
+    if (name.length < 1 || name.length > 80) next.name = T.errors.name;
+    const initial = acc.initial.trim() === '' ? 0 : parseMoneyToCents(acc.initial);
+    if (initial === null) next.initial = T.errors.amount;
+    setErrs(next);
+    if (Object.keys(next).length > 0 || initial === null) return;
+    setSaving(true); setFormError(null);
+    const res = await api.insertAccount({
+      organization_id: org, created_by: user.id, name, bank: acc.bank.trim() || null, kind: acc.kind, initial_balance_cents: initial,
+    });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    setPanel(null); setDone(T.contas.accSaved); reloadAll();
+  };
+
+  const submitCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const next: Record<string, string> = {};
+    const name = cat.name.trim();
+    if (name.length < 1 || name.length > 80) next.name = T.errors.name;
+    setErrs(next);
+    if (Object.keys(next).length > 0) return;
+    setSaving(true); setFormError(null);
+    const res = await api.insertCategory({
+      organization_id: org, created_by: user.id, name, direction: cat.direction,
+      nature: cat.direction === 'saida' ? cat.nature : 'variavel',
+    });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    setPanel(null); setDone(T.contas.catSaved); reloadAll();
+  };
+
+  const submitFee = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const next: Record<string, string> = {};
+    const bp = parsePercentToBp(fee.rate);
+    if (bp === null) next.rate = T.taxas.errRate;
+    setErrs(next);
+    if (bp === null) return;
+    const installments = fee.method === 'debito' ? 1 : Number(fee.installments);
+    if ((fees.data ?? []).some((f) => f.method === fee.method && f.installments === installments)) { setErrs({ rate: T.taxas.errDup }); return; }
+    setSaving(true); setFormError(null);
+    const res = await api.insertFee({ organization_id: org, created_by: user.id, method: fee.method, installments, rate_bp: bp });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    setPanel(null); setDone(T.taxas.saved); reloadAll();
+  };
+
+  const deleteFee = async () => {
+    if (!confirmFee) return;
+    setSaving(true);
+    const res = await api.deleteFee(confirmFee.id);
+    setSaving(false); setConfirmFee(null);
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setDone(T.taxas.deleted); reloadAll();
+  };
+
+  const toggleArchive = async (id: string, active: boolean) => {
+    setDone(null); setFormError(null);
+    const res = await api.updateAccount(id, { active: !active });
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    reloadAll();
+  };
+
+  const deleteCategory = async () => {
+    if (!confirmDelete) return;
+    setSaving(true);
+    const res = await api.deleteCategory(confirmDelete.id);
+    setSaving(false); setConfirmDelete(null);
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setDone(T.contas.catDeleted); reloadAll();
+  };
+
+  const openPanel = (p: Panel) => { setDone(null); setFormError(null); setErrs({}); setPanel(p); };
+  const byDir = (d: 'entrada' | 'saida') => (cats.data ?? []).filter((c) => c.direction === d);
+
+  return (
+    <div className="fin-stack">
+      <h2>{T.contas.title}</h2>
+      {done ? <Sucesso>{done}</Sucesso> : null}
+      {formError && !panel ? <Estado kind="erro">{formError}</Estado> : null}
+
+      {panel === 'conta' ? (
+        <Card>
+          <form className="fin-stack" onSubmit={submitAccount} noValidate>
+            <h2>{T.contas.accountForm}</h2>
+            <Campo label={T.contas.accName} error={errs.name}>{(p) => <input {...p} maxLength={80} value={acc.name} onChange={(e) => setAcc({ ...acc, name: e.target.value })} />}</Campo>
+            <div className="fin-grid2">
+              <Campo label={T.contas.accBank}>{(p) => <input {...p} maxLength={80} value={acc.bank} onChange={(e) => setAcc({ ...acc, bank: e.target.value })} />}</Campo>
+              <Campo label={T.contas.accKind}>
+                {(p) => (
+                  <select {...p} value={acc.kind} onChange={(e) => setAcc({ ...acc, kind: e.target.value })}>
+                    {KINDS.map((k) => <option key={k} value={k}>{T.contas.kinds[k]}</option>)}
+                  </select>
+                )}
+              </Campo>
+            </div>
+            <Campo label={T.contas.accInitial} hint={T.lanc.amountHint} error={errs.initial}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={acc.initial} onChange={(e) => setAcc({ ...acc, initial: e.target.value })} />}</Campo>
+            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
+            <Botao variant="principal" type="submit" disabled={saving}>{T.contas.accSave}</Botao>
+            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
+          </form>
+        </Card>
+      ) : null}
+
+      {panel === 'categoria' ? (
+        <Card>
+          <form className="fin-stack" onSubmit={submitCategory} noValidate>
+            <h2>{T.contas.catForm}</h2>
+            <Campo label={T.contas.catName} error={errs.name}>{(p) => <input {...p} maxLength={80} value={cat.name} onChange={(e) => setCat({ ...cat, name: e.target.value })} />}</Campo>
+            <div className="fin-grid2">
+              <Campo label={T.contas.catDirection}>
+                {(p) => (
+                  <select {...p} value={cat.direction} onChange={(e) => setCat({ ...cat, direction: e.target.value })}>
+                    <option value="saida">{T.contas.saidas}</option>
+                    <option value="entrada">{T.contas.entradas}</option>
+                  </select>
+                )}
+              </Campo>
+              {cat.direction === 'saida' ? (
+                <Campo label={T.contas.catNature}>
+                  {(p) => (
+                    <select {...p} value={cat.nature} onChange={(e) => setCat({ ...cat, nature: e.target.value })}>
+                      <option value="variavel">{T.contas.variavel}</option>
+                      <option value="fixo">{T.contas.fixo}</option>
+                    </select>
+                  )}
+                </Campo>
+              ) : null}
+            </div>
+            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
+            <Botao variant="principal" type="submit" disabled={saving}>{T.contas.catSave}</Botao>
+            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
+          </form>
+        </Card>
+      ) : null}
+
+      <Card>
+        <div className="fin-between">
+          <h2>{T.contas.accounts}</h2>
+          {can('financas.account.create') && !panel ? <Botao icon={Plus} onClick={() => openPanel('conta')}>{T.contas.openAccount}</Botao> : null}
+        </div>
+        <ul className="fin-lista">
+          {(accounts.data ?? []).map((a) => (
+            <li key={a.id} className="fin-item">
+              <div className="fin-item__topo">
+                <span className="fin-item__nome">{a.name}{a.is_default ? ` (${T.contas.default})` : ''}{!a.active ? ` (${T.contas.archived})` : ''}</span>
+                <strong>{formatCents(balanceOf.get(a.id) ?? 0)}</strong>
+              </div>
+              <span className="fin-legenda">{T.contas.kinds[a.kind as keyof typeof T.contas.kinds] ?? a.kind}{a.bank ? ` · ${a.bank}` : ''}</span>
+              {can('financas.account.update') && !a.is_default && !panel ? (
+                <div className="fin-row"><Botao onClick={() => toggleArchive(a.id, a.active)}>{a.active ? T.contas.archive : T.contas.unarchive}</Botao></div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {panel === 'taxa' ? (
+        <Card>
+          <form className="fin-stack" onSubmit={submitFee} noValidate>
+            <h2>{T.taxas.open}</h2>
+            <div className="fin-grid2">
+              <Campo label={T.taxas.method}>
+                {(p) => (
+                  <select {...p} value={fee.method} onChange={(e) => setFee({ ...fee, method: e.target.value })}>
+                    <option value="credito">{T.methods.credito}</option>
+                    <option value="debito">{T.methods.debito}</option>
+                  </select>
+                )}
+              </Campo>
+              {fee.method === 'credito' ? (
+                <Campo label={T.taxas.installments}>
+                  {(p) => (
+                    <select {...p} value={fee.installments} onChange={(e) => setFee({ ...fee, installments: e.target.value })}>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? T.taxas.avista : `${n}${T.taxas.vezes}`}</option>)}
+                    </select>
+                  )}
+                </Campo>
+              ) : null}
+            </div>
+            <Campo label={T.taxas.rate} hint={T.taxas.rateHint} error={errs.rate}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={fee.rate} onChange={(e) => setFee({ ...fee, rate: e.target.value })} />}</Campo>
+            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
+            <Botao variant="principal" type="submit" disabled={saving}>{T.taxas.save}</Botao>
+            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
+          </form>
+        </Card>
+      ) : null}
+
+      {can('financas.fee.read') ? (
+        <Card>
+          <div className="fin-between">
+            <h2>{T.taxas.title}</h2>
+            {can('financas.fee.create') && !panel ? <Botao icon={Plus} onClick={() => { setFee({ method: 'credito', installments: '1', rate: '' }); openPanel('taxa'); }}>{T.taxas.open}</Botao> : null}
+          </div>
+          <p className="fin-muted">{T.taxas.intro}</p>
+          {(fees.data ?? []).length === 0 ? <p>{T.taxas.empty}</p> : (
+            <ul className="fin-lista">
+              {(fees.data ?? []).map((f) => (
+                <li key={f.id} className="fin-item">
+                  <div className="fin-item__topo">
+                    <span className="fin-item__nome">{T.methods[f.method]}{f.method === 'credito' ? ` ${f.installments === 1 ? T.taxas.avista : `${f.installments}${T.taxas.vezes}`}` : ''}</span>
+                    <strong>{formatBasisPoints(f.rate_bp)}</strong>
+                  </div>
+                  {confirmFee?.id === f.id ? (
+                    <div className="fin-row">
+                      <Botao onClick={deleteFee} disabled={saving}>{T.common.delete}</Botao>
+                      <Botao onClick={() => setConfirmFee(null)}>{T.common.cancel}</Botao>
+                    </div>
+                  ) : can('financas.fee.delete') && !panel ? (
+                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmFee(f); }}>{T.common.delete}</Botao></div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
+
+      <Card>
+        <div className="fin-between">
+          <h2>{T.contas.categories}</h2>
+          {can('financas.category.create') && !panel ? <Botao icon={Plus} onClick={() => openPanel('categoria')}>{T.contas.openCategory}</Botao> : null}
+        </div>
+        {(['saida', 'entrada'] as const).map((d) => (
+          <div key={d} className="fin-stack">
+            <strong>{d === 'saida' ? T.contas.saidas : T.contas.entradas}</strong>
+            <ul className="fin-lista">
+              {byDir(d).map((c) => (
+                <li key={c.id} className="fin-item">
+                  <div className="fin-item__topo">
+                    <span className="fin-item__nome">{c.name}</span>
+                    {d === 'saida' ? <span className="fin-legenda">{T.contas[c.nature]}</span> : null}
+                  </div>
+                  {confirmDelete?.id === c.id ? (
+                    <div className="fin-row">
+                      <Botao onClick={deleteCategory} disabled={saving}>{T.common.delete}</Botao>
+                      <Botao onClick={() => setConfirmDelete(null)}>{T.common.cancel}</Botao>
+                    </div>
+                  ) : can('financas.category.delete') && !panel ? (
+                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmDelete(c); }}>{T.common.delete}</Botao></div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+}

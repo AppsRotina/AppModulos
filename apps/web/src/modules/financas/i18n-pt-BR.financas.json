@@ -1,0 +1,9 @@
+{
+  "financas": {
+    "module": {
+      "name": "Finanças",
+      "description": "Contas, lançamentos, estoque e vendas da sua organização."
+    },
+    "nav": "Finanças"
+  }
+}
