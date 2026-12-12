@@ -11,7 +11,8 @@
     "bot:mocks": "node supabase/tests/scripts/bot-mocks.mjs",
     "bot:serve": "supabase functions serve --env-file supabase/functions/.env.local",
     "bot:test": "node supabase/tests/modules/financas-bot-e2e.mjs",
-    "backup": "node scripts/export-financas.mjs"
+    "backup": "node scripts/export-financas.mjs",
+    "build:cloud-sql": "node scripts/build-cloud-sql.mjs"
   },
   "devDependencies": {
     "supabase": "^3.6.0"

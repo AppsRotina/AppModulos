@@ -18,20 +18,20 @@ quando você me autorizar por escrito.
 3. Espere uns minutos até o projeto ficar pronto.
 4. Em **Project Settings → API**, anote só o **Project URL** e a chave **anon / publishable**. São as únicas que vão para o app. A chave **service_role** é secreta: nunca vai para o app, nem para o GitHub, nem para mensagens.
 
-## Passo 2. Criar as tabelas (você, no terminal do seu computador)
-Na pasta do projeto:
+## Passo 2. Criar as tabelas (você, no navegador: o jeito mais simples)
+No painel do seu projeto no Supabase:
+1. No menu da esquerda, abra **SQL Editor** e toque em **New query**.
+2. Abra o arquivo `supabase/cloud/1-base.sql` do projeto (no seu computador ou no GitHub, botão **Raw**), copie **tudo** e cole no editor.
+3. Toque em **Run**. Espere terminar e aparecer **Success**. Se o Supabase perguntar sobre "operações destrutivas" (por causa de comandos `DROP ... IF EXISTS`), pode confirmar: o projeto está vazio.
+4. Repita com `2-financas.sql` e depois `3-app.sql`, **nesta ordem**, uma vez cada.
 
-```powershell
-npx supabase login
-npx supabase link --project-ref SEU_PROJECT_REF
-npx supabase db push
-```
+Pronto: as tabelas, as regras de acesso e o módulo de finanças estão criados. Se alguma parte der erro, **me mande só a mensagem de erro** (sem senhas). Rodar uma parte duas vezes pode dar erro de "já existe": se acontecer, apague o projeto e crie outro, ou me chame.
 
-- O `SEU_PROJECT_REF` é o código que aparece no endereço do projeto (`supabase.com/dashboard/project/<código>`).
-- O `login` abre o navegador para você autorizar. O `link` pede a senha do banco (passo 1.2).
-- O `db push` cria todas as tabelas, regras de acesso e o módulo de finanças. Ele pergunta antes de aplicar. Responda `y`.
+Testei esses três arquivos do zero num banco vazio, sem nenhum erro.
 
-Se aparecer algum erro, **me mande só a mensagem de erro** (sem senhas).
+> **Alternativa pelo terminal** (se preferir): `npx supabase login`, `npx supabase link --project-ref SEU_PROJECT_REF` e `npx supabase db push`. Faz o mesmo. Se usar o terminal, não rode os três arquivos do SQL Editor.
+>
+> Os três arquivos são gerados por `node scripts/build-cloud-sql.mjs` a partir das migrações. Se algo mudar no banco, eu gero de novo.
 
 ## Passo 3. Ajustar o login (você, no painel do Supabase)
 Em **Authentication**:

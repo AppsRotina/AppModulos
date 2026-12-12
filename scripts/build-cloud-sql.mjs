@@ -1,0 +1,31 @@
+// Junta as migrações em 3 arquivos SQL (cabem melhor no navegador) para colar no "SQL Editor" do Supabase (alternativa ao `supabase db push`).
+// Fica de fora a rotina de cobrança do core (pg_cron/pg_net), que este app não usa, e a migração que a desligaria.
+// Uso: node scripts/build-cloud-sql.mjs   ->   supabase/cloud/1-base.sql, 2-financas.sql e 3-app.sql
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+
+const SKIP = new Set(["20261124000001_core_reconcile_cron.sql", "20261210000003_standalone_disable_billing_job.sql"]);
+const dir = "supabase/migrations";
+const files = readdirSync(dir).filter((f) => f.endsWith(".sql") && !SKIP.has(f)).sort();
+
+const GROUPS = [
+  ["1-base.sql", "Base: usuários, lojas, papéis, permissões, convites e planos", (f) => f < "20261201"],
+  ["2-financas.sql", "Módulo de finanças: contas, lançamentos, estoque, vendas, taxas, trocas e Telegram", (f) => f >= "20261201" && f < "20261210"],
+  ["3-app.sql", "Ajustes do app independente (módulo liberado, acesso rápido)", (f) => f >= "20261210"],
+];
+for (const [name, title, pick] of GROUPS) {
+  const parts = [
+    "-- =============================================================================",
+    `-- APP FINANÇAS, parte ${name.replace(".sql", "")}: ${title}`,
+    "-- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.",
+    "-- Rode as partes em ordem (1, 2 e 3), uma vez cada, num projeto NOVO e vazio.",
+    "-- =============================================================================",
+    "",
+  ];
+  const mine = files.filter(pick);
+  for (const f of mine) {
+    parts.push(`-- ---------------------------------------------------------------------------`, `-- ${f}`, `-- ---------------------------------------------------------------------------`);
+    parts.push(readFileSync(`${dir}/${f}`, "utf8").replace(/\r\n/g, "\n").trimEnd(), "");
+  }
+  writeFileSync(`supabase/cloud/${name}`, parts.join("\n"));
+  console.log(`${name}: ${mine.length} migrações`);
+}
