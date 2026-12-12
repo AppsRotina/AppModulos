@@ -32,10 +32,22 @@ export function storeSlug(name: string, suffix: string): string {
   return `${base || 'loja'}-${suffix}`.slice(0, 40);
 }
 
+/** O endereço do banco precisa ser https e terminar no domínio, sem caminho; a chave não pode estar vazia. */
+export function configLooksValid(url: string, anonKey: string): boolean {
+  if (!anonKey || anonKey.length < 20) return false;
+  try {
+    const u = new URL(url);
+    const local = u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+    return (u.protocol === 'https:' || local) && (u.pathname === '/' || u.pathname === '');
+  } catch {
+    return false;
+  }
+}
+
 /** Mensagem amigável para um erro do login/cadastro, sem mostrar texto técnico. */
 export function authErrorMessage(message: string): string {
   const m = message.toLowerCase();
-  if (m.includes('failed to fetch') || m.includes('network')) return 'Você está sem internet. Conecte e tente de novo.';
+  if (m.includes('failed to fetch') || m.includes('network')) return 'Não consegui falar com o servidor. Confira sua internet. Se ela estiver boa, o app pode estar sem o endereço do banco: avise quem publicou.';
   if (m.includes('invalid login') || m.includes('invalid credentials')) return 'E-mail ou senha não conferem. Confira os dois e tente de novo.';
   if (m.includes('not confirmed')) return 'Falta confirmar seu e-mail. Abra a mensagem que enviamos e toque no link.';
   if (m.includes('already registered') || m.includes('already been registered')) return 'Esse e-mail já tem conta. Use Entrar, ou Esqueci minha senha.';

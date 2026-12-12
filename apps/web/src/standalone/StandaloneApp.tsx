@@ -14,12 +14,13 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import { useAuth } from '../auth/AuthProvider';
 import { useOrg } from '../org/OrgProvider';
 import { supabase } from '../lib/supabase';
+import { env } from '../lib/env';
 import { MODULE_MANIFESTS, resolveModules } from '../modules/registry';
 import { Botao, Estado } from '../modules/financas/ui';
 import { AuthScreens, Frame, NewPassword } from './AuthScreens';
 import { InvitePage, readPendingInvite, savePendingInvite } from './InvitePage';
 import { Onboarding } from './Onboarding';
-import { readInviteToken } from './inviteToken';
+import { configLooksValid, readInviteToken } from './inviteToken';
 
 const PeoplePage = lazy(() => import('./PeoplePage'));
 
@@ -27,7 +28,19 @@ function Splash() {
   return <div className="fin-root"><div className="fin-wrap fin-narrow"><Estado kind="carregando">Carregando...</Estado></div></div>;
 }
 
+/** Sem o endereço do banco, nada funcionaria. Em vez de um erro enganoso, explica o que falta. */
 export function StandaloneApp() {
+  if (!configLooksValid(env.supabaseUrl, env.supabaseAnonKey)) {
+    return (
+      <Frame title="Falta configurar o app" intro="O app foi publicado sem o endereço ou a chave do banco de dados.">
+        <p>Quem publicou precisa conferir, na Vercel, as variáveis <strong>VITE_SUPABASE_URL</strong> e <strong>VITE_SUPABASE_ANON_KEY</strong> e fazer um novo Deploy. O guia docs/PUBLICAR.md mostra o passo a passo.</p>
+      </Frame>
+    );
+  }
+  return <StandaloneInner />;
+}
+
+function StandaloneInner() {
   const { user, loading, recovery, signOut } = useAuth();
   const org = useOrg();
   const location = useLocation();

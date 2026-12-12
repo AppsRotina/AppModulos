@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authErrorMessage, emailProblem, inviteErrorMessage, inviteLink, passwordProblem, readInviteToken, storeSlug, whatsappLink } from './inviteToken';
+import { authErrorMessage, configLooksValid, emailProblem, inviteErrorMessage, inviteLink, passwordProblem, readInviteToken, storeSlug, whatsappLink } from './inviteToken';
 
 const TOKEN = 'a'.repeat(64);
 
@@ -51,7 +51,23 @@ describe('nome da loja e erros de login', () => {
     expect(authErrorMessage('Invalid login credentials')).toMatch(/não conferem/);
     expect(authErrorMessage('Email not confirmed')).toMatch(/confirmar/);
     expect(authErrorMessage('User already registered')).toMatch(/já tem conta/);
-    expect(authErrorMessage('TypeError: Failed to fetch')).toMatch(/sem internet/);
+    expect(authErrorMessage('TypeError: Failed to fetch')).toMatch(/falar com o servidor/);
     expect(authErrorMessage('boom')).not.toMatch(/boom/);
+  });
+});
+
+describe('configuração do banco', () => {
+  const KEY = 'k'.repeat(40);
+  it('aceita o endereço certo e o local', () => {
+    expect(configLooksValid('https://abcd1234.supabase.co', KEY)).toBe(true);
+    expect(configLooksValid('https://abcd1234.supabase.co/', KEY)).toBe(true);
+    expect(configLooksValid('http://127.0.0.1:55321', KEY)).toBe(true);
+  });
+  it('recusa endereço vazio, errado ou com caminho, e chave vazia', () => {
+    expect(configLooksValid('', KEY)).toBe(false);
+    expect(configLooksValid('abcd1234.supabase.co', KEY)).toBe(false);
+    expect(configLooksValid('https://abcd1234.supabase.co/rest/v1', KEY)).toBe(false);
+    expect(configLooksValid('http://abcd1234.supabase.co', KEY)).toBe(false);
+    expect(configLooksValid('https://abcd1234.supabase.co', '')).toBe(false);
   });
 });
