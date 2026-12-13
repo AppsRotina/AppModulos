@@ -42,6 +42,13 @@ const server = http.createServer((req, res) => {
       calls.push({ api: "openai", hasKey: Boolean(req.headers.authorization), bytes: part?.[1]?.length ?? 0 });
       return json({ text: part?.[1] ?? "" });
     }
+    // OpenAI (chat com ferramenta): mesma interpretação por palavras-chave
+    if (req.method === "POST" && req.url.startsWith("/v1/chat/completions")) {
+      const b = JSON.parse(body || "{}");
+      const text = b.messages?.find((m) => m.role === "user")?.content ?? "";
+      calls.push({ api: "openai-chat", text, hasKey: Boolean(req.headers.authorization), model: b.model });
+      return json({ choices: [{ message: { tool_calls: [{ type: "function", function: { name: "interpretar", arguments: JSON.stringify(interpret(String(text))) } }] } }] });
+    }
     if (req.url.startsWith("/v1/messages")) {
       const b = JSON.parse(body || "{}");
       const text = b.messages?.[0]?.content ?? "";

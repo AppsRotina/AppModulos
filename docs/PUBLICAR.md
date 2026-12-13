@@ -93,26 +93,25 @@ Com o bot, seu marido manda uma mensagem de texto **ou um áudio** ("vendi iPhon
 | Peça | Para que serve | Custo |
 |---|---|---|
 | Bot do Telegram (BotFather) | O "contato" que recebe as mensagens | Grátis |
-| Chave da Anthropic (Claude) | Entender o que a frase quer dizer | Pago por uso, bem pouco por mensagem. **Confira os preços no site.** |
-| Chave da OpenAI | Transformar o áudio em texto | Pago por uso, centavos por minuto de áudio. **Confira os preços no site.** |
+| **Chave da OpenAI** (uma só) | Transformar o áudio em texto **e** entender o que a frase quer dizer | Pago por uso, centavos por mensagem. **Confira os preços no site.** |
 
-Nos sites da Anthropic e da OpenAI, defina um **limite mensal de gasto** (por exemplo, R$ 20) para nunca ter surpresa. O bot também limita cada pessoa a 30 áudios por hora, e áudios com mais de 60 segundos são recusados.
+Só a OpenAI é necessária: uma conta, um cartão, um limite de gasto. O Claude (Anthropic) é **opcional**: se um dia quiser usá-lo para entender as frases, é só acrescentar a chave dele (`ANTHROPIC_API_KEY`), e o bot passa a preferi-lo. Mas o áudio sempre usa a OpenAI, porque o Claude não ouve áudio.
+
+No site da OpenAI, defina um **limite mensal de gasto** (por exemplo, R$ 20) para nunca ter surpresa. O bot também limita cada pessoa a 30 áudios por hora, e áudios com mais de 60 segundos são recusados.
 
 ### Passo A. Criar o bot (você, no Telegram)
 1. Fale com **@BotFather** e mande `/newbot`. Escolha um nome e um username que termine em `bot`.
 2. Ele manda um **token**. É uma senha do bot: **não passe por mensagem**. Guarde num lugar seguro.
 
-### Passo B. Criar as chaves de IA (você, nos sites)
-1. **Anthropic:** console.anthropic.com → **API Keys** → criar chave (e colocar saldo).
-2. **OpenAI:** platform.openai.com → **API keys** → criar chave (e colocar saldo).
+### Passo B. Criar a chave da OpenAI (você, no site)
+Em platform.openai.com → **API keys** → criar chave (e colocar saldo e o limite de gasto). Guarde a chave: ela só aparece uma vez.
 
 ### Passo C. Guardar os segredos num arquivo local (você)
-Na pasta do projeto, crie o arquivo `supabase/functions/.env.producao` (o git ignora arquivos que começam com `.env`) com **quatro linhas**:
+Na pasta do projeto, crie o arquivo `supabase/functions/.env.producao` (o git ignora arquivos que começam com `.env`) com **três linhas**:
 
 ```
 TELEGRAM_BOT_TOKEN=o token do BotFather
 TELEGRAM_WEBHOOK_SECRET=uma sequência longa de letras e números inventada por você
-ANTHROPIC_API_KEY=a chave da Anthropic
 OPENAI_API_KEY=a chave da OpenAI
 ```
 
