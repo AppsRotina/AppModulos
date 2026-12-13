@@ -109,3 +109,21 @@ describe('parcelas a receber', () => {
     expect(installmentDueDates('2026-12-12', 3)).toEqual(['2026-12-12', '2027-01-12', '2027-02-12']);
   });
 });
+
+import { lowStock, parseQuantity, stalledProducts } from './financasRules';
+describe('estoque por produto', () => {
+  const p = (name: string, min: number, inStock: number, oldest: string | null = null) => ({ name, min_stock: min, in_stock: inStock, stock_cost_cents: inStock * 100, oldest_stock_on: oldest });
+  it('avisa quando chega no mínimo ou zera, ignora quem não definiu mínimo', () => {
+    const r = lowStock([p('A', 2, 5), p('B', 2, 2), p('C', 0, 0), p('D', 3, 0)]);
+    expect(r.map((x) => x.name)).toEqual(['D', 'B']);
+  });
+  it('lista parados há 30 dias ou mais, do mais antigo ao mais novo, sem estoque zerado', () => {
+    const r = stalledProducts([p('Novo', 0, 3, '2026-12-01'), p('Velho', 0, 1, '2026-10-01'), p('Limite', 0, 2, '2026-11-13'), p('Zerado', 0, 0, null)], '2026-12-13');
+    expect(r.map((x) => [x.name, x.daysStuck])).toEqual([['Velho', 73], ['Limite', 30]]);
+  });
+  it('valida a quantidade', () => {
+    expect(parseQuantity('3')).toBe(3);
+    expect(parseQuantity(' 200 ')).toBe(200);
+    for (const bad of ['', '0', '201', '1,5', '-1', 'a', '1000']) expect(parseQuantity(bad)).toBeNull();
+  });
+});

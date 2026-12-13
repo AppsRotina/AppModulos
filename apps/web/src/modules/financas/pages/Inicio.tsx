@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
-import { api, useLoad, type Installment, type SaleProfit, type StockItem } from '../api';
-import { nextMonthStart } from '../dates';
-import { expensesByCategory, totalsOf } from '../financasRules';
+import { api, useLoad, type Installment, type ProductSummary, type SaleProfit, type StockItem } from '../api';
+import { nextMonthStart, todayIso } from '../dates';
+import { expensesByCategory, lowStock, stalledProducts, totalsOf } from '../financasRules';
 import { formatCents } from '../money';
 import { T } from '../texts';
 import { Botao, Card, Dica, Estado, Pill, Valor } from '../ui';
@@ -13,11 +13,12 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
   const cats = useLoad(() => api.categories(org), [org, version]);
   const stock = useLoad(() => (can('financas.stock.read') ? api.stock(org) : Promise.resolve({ data: [] as StockItem[], error: null as null })), [org, version]);
   const sales = useLoad(() => (can('financas.sale.read') ? api.sales(org) : Promise.resolve({ data: [] as SaleProfit[], error: null as null })), [org, version]);
+  const prods = useLoad(() => (can('financas.stock.read') ? api.products(org) : Promise.resolve({ data: [] as ProductSummary[], error: null as null })), [org, version]);
   const parcels = useLoad(() => (can('financas.sale.read') ? api.installments(org) : Promise.resolve({ data: [] as Installment[], error: null as null })), [org, version]);
 
-  if (tx.loading || bal.loading || cats.loading || stock.loading || sales.loading || parcels.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
-  const err = tx.error ?? bal.error ?? cats.error ?? stock.error ?? sales.error ?? parcels.error;
-  if (err) return <Estado kind="erro" action={<Botao onClick={() => { tx.reload(); bal.reload(); cats.reload(); stock.reload(); sales.reload(); parcels.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
+  if (tx.loading || bal.loading || cats.loading || stock.loading || sales.loading || parcels.loading || prods.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
+  const err = tx.error ?? bal.error ?? cats.error ?? stock.error ?? sales.error ?? parcels.error ?? prods.error;
+  if (err) return <Estado kind="erro" action={<Botao onClick={() => { tx.reload(); bal.reload(); cats.reload(); stock.reload(); sales.reload(); parcels.reload(); prods.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
 
   const rows = tx.data ?? [];
   const totals = totalsOf(rows);
@@ -37,6 +38,8 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
   const inStock = stockRows.filter((i) => i.status === 'em_estoque');
   const stockValue = inStock.reduce((s, i) => s + i.cost_cents, 0);
   const toReceive = (parcels.data ?? []).filter((p) => p.paid_on === null).reduce((s, p) => s + p.amount_cents, 0);
+  const low = lowStock(prods.data ?? []);
+  const stalled = stalledProducts(prods.data ?? [], todayIso());
   const showSummary = can('financas.stock.read') || can('financas.sale.read');
 
   return (
@@ -62,6 +65,24 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
             <div><p className="fin-muted">{T.inicio.stockValue} ({inStock.length} {inStock.length === 1 ? T.inicio.itemWord : T.inicio.itemsWord})</p><strong>{formatCents(stockValue)}</strong></div>
             {toReceive > 0 ? <div><p className="fin-muted">{T.inicio.toReceive}</p><strong>{formatCents(toReceive)}</strong></div> : null}
           </div>
+        </Card>
+      ) : null}
+
+      {low.length > 0 || stalled.length > 0 ? (
+        <Card>
+          <h2>{T.produtos.attentionTitle}</h2>
+          <ul className="fin-lista">
+            {low.map((p) => (
+              <li key={'b' + p.product_id} className="fin-item">
+                <div className="fin-item__topo"><span className="fin-item__nome">{p.name}</span><span className="fin-legenda">{p.in_stock === 0 ? T.produtos.noneLeft : T.produtos.lowLine + ' ' + p.in_stock}</span></div>
+              </li>
+            ))}
+            {stalled.map((p) => (
+              <li key={'p' + p.product_id} className="fin-item">
+                <div className="fin-item__topo"><span className="fin-item__nome">{p.name} ({p.in_stock})</span><span className="fin-legenda">{p.daysStuck} {T.produtos.stalledLine}</span></div>
+              </li>
+            ))}
+          </ul>
         </Card>
       ) : null}
 

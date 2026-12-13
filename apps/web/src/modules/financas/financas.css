@@ -98,6 +98,7 @@
 .fin-fieldset legend { font-weight: 700; color: var(--fin-titulo); padding: 0; margin-bottom: var(--fin-espaco-1); }
 .fin-subcard { border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-md); padding: var(--fin-espaco-2); }
 .fin-resumo { background: var(--fin-realce); border-radius: var(--fin-raio-md); padding: var(--fin-espaco-2); }
+.fin-seg2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--fin-espaco-1); }
 .fin-seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--fin-espaco-1); }
 .fin-pilltab { min-height: var(--fin-toque); padding: 0 var(--fin-espaco-1); border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-pill); background: var(--fin-superficie); color: var(--fin-texto); font-weight: 600; cursor: pointer; }
 .fin-pilltab[aria-pressed='true'] { border: 2px solid var(--fin-contorno); background: var(--fin-realce); color: var(--fin-titulo); }

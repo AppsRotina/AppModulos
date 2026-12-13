@@ -13,14 +13,15 @@ const GROUPS = [
   ["2b-taxas-e-trocas.sql", "Taxas da maquininha e trocas", (f) => f.startsWith("20261202")],
   ["2c-parcelas-e-relatorios.sql", "Troca com custo herdado, venda parcelada e relatórios", (f) => f.startsWith("20261203")],
   ["2d-telegram.sql", "Bot do Telegram (tabelas e funções)", (f) => f.startsWith("20261204")],
-  ["3-app.sql", "Ajustes do app independente (módulo liberado, acesso rápido)", (f) => f >= "20261210"],
+  ["3-app.sql", "Ajustes do app independente (módulo liberado, acesso rápido)", (f) => f >= "20261210" && f < "20261211"],
+  ["4-produtos.sql", "Estoque: produtos, quantidade, edição e resumo por produto", (f) => f >= "20261211"],
 ];
 for (const [name, title, pick] of GROUPS) {
   const parts = [
     "-- =============================================================================",
     `-- APP FINANÇAS, parte ${name.replace(".sql", "")}: ${title}`,
     "-- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.",
-    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d e 3, uma vez cada, num projeto NOVO e vazio.",
+    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3 e 4, uma vez cada, num projeto NOVO e vazio. Projeto que já tem as partes até a 3: rode só a 4.",
     "-- =============================================================================",
     "",
   ];

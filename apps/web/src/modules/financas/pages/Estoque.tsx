@@ -1,32 +1,49 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { api, useLoad, type FeeRule, type StockItem } from '../api';
-import { daysBetween, isValidIsoDate, todayIso } from '../dates';
-import { addMonthsIso, PAYMENT_METHODS, profitOf, splitInstallments } from '../financasRules';
+import { Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { api, useLoad, type FeeRule, type ProductSummary, type StockItem } from '../api';
+import { daysBetween, formatDateBr, isValidIsoDate, todayIso } from '../dates';
+import { addMonthsIso, lowStock, PAYMENT_METHODS, parseQuantity, profitOf, splitInstallments, stalledProducts } from '../financasRules';
 import { feeCents, formatBasisPoints, formatCents, formatSignedCents, parseMoneyToCents } from '../money';
 import { T } from '../texts';
-import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
+import { Botao, Campo, Card, Estado, Sucesso, Valor } from '../ui';
 import { TrocaForm } from './TrocaForm';
 import type { PageProps } from './types';
 
-type Panel = { kind: 'add' } | { kind: 'sell'; item: StockItem } | { kind: 'trade'; item: StockItem } | null;
+type Panel =
+  | { kind: 'buy'; product?: string }
+  | { kind: 'product'; edit?: ProductSummary }
+  | { kind: 'editItem'; item: StockItem }
+  | { kind: 'sell'; item: StockItem }
+  | { kind: 'trade'; item: StockItem }
+  | null;
 
 const centsToInput = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+const norm = (s: string) => s.trim().toLowerCase();
 
 export function Estoque({ org, can, version, bump }: PageProps) {
   const stock = useLoad(() => api.stock(org), [org, version]);
+  const products = useLoad(() => api.products(org), [org, version]);
   const accounts = useLoad(() => api.accounts(org), [org, version]);
   const fees = useLoad(() => (can('financas.fee.read') ? api.fees(org) : Promise.resolve({ data: [] as FeeRule[], error: null as null })), [org, version]);
+  const [seg, setSeg] = useState<'produtos' | 'compras'>('produtos');
   const [panel, setPanel] = useState<Panel>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const [showSold, setShowSold] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<StockItem | null>(null);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<ProductSummary | null>(null);
 
-  // formulário de compra
-  const [add, setAdd] = useState({ name: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
-  const [addErr, setAddErr] = useState<Record<string, string>>({});
+  // formulário de compra (várias unidades de uma vez)
+  const [buy, setBuy] = useState({ product: '', qty: '1', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
+  const [buyErr, setBuyErr] = useState<Record<string, string>>({});
+  // formulário de produto
+  const [prod, setProd] = useState({ name: '', min: '', asking: '' });
+  const [prodErr, setProdErr] = useState<Record<string, string>>({});
+  // formulário de edição de unidade
+  const [ed, setEd] = useState({ identifier: '', cost: '', asking: '', from: '' });
+  const [edErr, setEdErr] = useState<Record<string, string>>({});
   // formulário de venda
   const [sell, setSell] = useState({
     price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1',
@@ -34,19 +51,34 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   });
   const [sellErr, setSellErr] = useState<Record<string, string>>({});
 
-  if (stock.loading || accounts.loading || fees.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
-  const err = stock.error ?? accounts.error ?? fees.error;
-  if (err) return <Estado kind="erro" action={<Botao onClick={() => { stock.reload(); accounts.reload(); fees.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
+  if (stock.loading || products.loading || accounts.loading || fees.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
+  const err = stock.error ?? products.error ?? accounts.error ?? fees.error;
+  if (err) return <Estado kind="erro" action={<Botao onClick={() => { stock.reload(); products.reload(); accounts.reload(); fees.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
 
   const activeAccounts = (accounts.data ?? []).filter((a) => a.active);
   const defaultAccount = activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? '';
   const today = todayIso();
-  const items = (stock.data ?? []).filter((i) => showSold || i.status === 'em_estoque');
+  const prodList = products.data ?? [];
+  const allItems = stock.data ?? [];
+  const low = lowStock(prodList);
+  const stalled = stalledProducts(prodList, today);
+  const reloadAll = () => { stock.reload(); products.reload(); bump(); };
+  const flash = (msg: string) => { setPanel(null); setDone(msg); reloadAll(); };
 
-  const openAdd = () => {
-    setDone(null); setFormError(null); setAddErr({});
-    setAdd({ name: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: defaultAccount });
-    setPanel({ kind: 'add' });
+  const openBuy = (product?: string) => {
+    setDone(null); setFormError(null); setBuyErr({});
+    setBuy({ product: product ?? '', qty: '1', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: defaultAccount });
+    setPanel({ kind: 'buy', product });
+  };
+  const openProduct = (edit?: ProductSummary) => {
+    setDone(null); setFormError(null); setProdErr({}); setConfirmDeleteProduct(null);
+    setProd({ name: edit?.name ?? '', min: edit && edit.min_stock > 0 ? String(edit.min_stock) : '', asking: edit?.asking_price_cents != null ? centsToInput(edit.asking_price_cents) : '' });
+    setPanel({ kind: 'product', edit });
+  };
+  const openEditItem = (item: StockItem) => {
+    setDone(null); setFormError(null); setEdErr({});
+    setEd({ identifier: item.identifier ?? '', cost: centsToInput(item.cost_cents), asking: item.asking_price_cents != null ? centsToInput(item.asking_price_cents) : '', from: item.acquired_from ?? '' });
+    setPanel({ kind: 'editItem', item });
   };
   const openSell = (item: StockItem) => {
     setDone(null); setFormError(null); setSellErr({});
@@ -58,27 +90,83 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   };
   const openTrade = (item: StockItem) => { setDone(null); setFormError(null); setPanel({ kind: 'trade', item }); };
 
-  const submitAdd = async (e: FormEvent) => {
+  const matchProduct = prodList.find((p) => norm(p.name) === norm(buy.product));
+  const qty = parseQuantity(buy.qty);
+  const buyCost = buy.cost.trim() === '' ? 0 : parseMoneyToCents(buy.cost);
+
+  const submitBuy = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    const name = add.name.trim();
-    if (name.length < 1 || name.length > 120) errs.name = T.errors.itemName;
-    const cost = add.cost.trim() === '' ? 0 : parseMoneyToCents(add.cost);
-    if (cost === null) errs.cost = T.errors.amount;
-    const asking = add.asking.trim() === '' ? null : parseMoneyToCents(add.asking);
-    if (add.asking.trim() !== '' && asking === null) errs.asking = T.errors.amount;
-    if (!isValidIsoDate(add.date)) errs.date = T.errors.date;
-    setAddErr(errs);
-    if (Object.keys(errs).length > 0 || cost === null) return;
+    const name = buy.product.trim();
+    if (name.length < 1 || name.length > 120) errs.product = T.errors.itemName;
+    if (qty === null) errs.qty = T.produtos.quantityErr;
+    if (buyCost === null) errs.cost = T.errors.amount;
+    const asking = buy.asking.trim() === '' ? (matchProduct?.asking_price_cents ?? null) : parseMoneyToCents(buy.asking);
+    if (buy.asking.trim() !== '' && asking === null) errs.asking = T.errors.amount;
+    if (!isValidIsoDate(buy.date)) errs.date = T.errors.date;
+    setBuyErr(errs);
+    if (Object.keys(errs).length > 0 || qty === null || buyCost === null) return;
     setSaving(true); setFormError(null);
-    const res = await api.addStock({
-      _organization_id: org, _name: name, _cost_cents: cost, _identifier: add.identifier.trim() || null,
-      _asking_cents: asking, _acquired_on: add.date, _acquired_from: add.from.trim() || null,
-      _pay: add.pay && cost > 0, _account_id: add.account || null,
+    const res = await api.addStockMany({
+      _organization_id: org, _name: name, _quantity: qty, _cost_cents: buyCost,
+      _identifier: qty === 1 ? buy.identifier.trim() || null : null,
+      _asking_cents: asking, _acquired_on: buy.date, _acquired_from: buy.from.trim() || null,
+      _pay: buy.pay && buyCost > 0, _account_id: buy.account || null,
     });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
-    setPanel(null); setDone(T.estoque.saved); stock.reload(); bump();
+    flash(T.produtos.buySaved);
+  };
+
+  const submitProduct = async (e: FormEvent) => {
+    e.preventDefault();
+    if (panel?.kind !== 'product') return;
+    const errs: Record<string, string> = {};
+    const name = prod.name.trim();
+    if (name.length < 1 || name.length > 120) errs.name = T.errors.itemName;
+    const min = prod.min.trim() === '' ? 0 : parseQuantity(prod.min);
+    if (min === null) errs.min = T.produtos.quantityErr;
+    const asking = prod.asking.trim() === '' ? null : parseMoneyToCents(prod.asking);
+    if (prod.asking.trim() !== '' && asking === null) errs.asking = T.errors.amount;
+    setProdErr(errs);
+    if (Object.keys(errs).length > 0 || min === null) return;
+    setSaving(true); setFormError(null);
+    const res = panel.edit
+      ? await api.updateProduct({ _organization_id: org, _product_id: panel.edit.product_id, _name: name, _min_stock: min, _asking_cents: asking })
+      : await api.createProduct({ _organization_id: org, _name: name, _min_stock: min, _asking_cents: asking });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    flash(T.produtos.productSaved);
+  };
+
+  const doDeleteProduct = async () => {
+    if (!confirmDeleteProduct) return;
+    setSaving(true);
+    const res = await api.deleteProduct(org, confirmDeleteProduct.product_id);
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    setConfirmDeleteProduct(null);
+    flash(T.produtos.productDeleted);
+  };
+
+  const submitEditItem = async (e: FormEvent) => {
+    e.preventDefault();
+    if (panel?.kind !== 'editItem') return;
+    const errs: Record<string, string> = {};
+    const cost = ed.cost.trim() === '' ? 0 : parseMoneyToCents(ed.cost);
+    if (cost === null) errs.cost = T.errors.amount;
+    const asking = ed.asking.trim() === '' ? null : parseMoneyToCents(ed.asking);
+    if (ed.asking.trim() !== '' && asking === null) errs.asking = T.errors.amount;
+    setEdErr(errs);
+    if (Object.keys(errs).length > 0 || cost === null) return;
+    setSaving(true); setFormError(null);
+    const res = await api.updateStock(panel.item.id, {
+      identifier: ed.identifier.trim() || null, cost_cents: cost, asking_price_cents: asking, acquired_from: ed.from.trim() || null,
+    });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    flash(T.produtos.itemSaved);
   };
 
   const submitSell = async (e: FormEvent) => {
@@ -106,7 +194,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
-    setPanel(null); setDone(T.estoque.sellSaved); stock.reload(); bump();
+    flash(T.estoque.sellSaved);
   };
 
   const doDelete = async () => {
@@ -117,7 +205,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     setConfirmDelete(null);
     if (res.error !== null) { setFormError(res.error); return; }
     if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
-    setDone(T.estoque.deleted); stock.reload(); bump();
+    setDone(T.estoque.deleted); reloadAll();
   };
 
   const sellPrice = panel?.kind === 'sell' ? parseMoneyToCents(sell.price) : null;
@@ -128,36 +216,91 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const feeRule = (fees.data ?? []).find((f) => f.method === sell.method && f.installments === sellInstallments);
   const termParts = sell.term && sellPrice !== null && sellEntry !== null && sellEntry < sellPrice ? splitInstallments(sellPrice - sellEntry, Number(sell.termCount)) : null;
 
+  // compras recentes: unidades da mesma compra (dia, produto e custo) viram uma linha
+  const buys = (() => {
+    const m = new Map<string, { key: string; date: string; name: string; qty: number; cost: number }>();
+    for (const i of allItems.filter((x) => x.acquired_via === 'compra')) {
+      const k = `${i.acquired_on}|${norm(i.name)}|${i.cost_cents}`;
+      const g = m.get(k);
+      if (g) g.qty += 1; else m.set(k, { key: k, date: i.acquired_on, name: i.name, qty: 1, cost: i.cost_cents });
+    }
+    return [...m.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
+  })();
+
+  const unitsOf = (p: ProductSummary) => allItems.filter((i) => i.product_id === p.product_id && (showSold || i.status === 'em_estoque'));
+
+  const renderUnit = (i: StockItem) => (
+    <li key={i.id} className="fin-item">
+      <div className="fin-item__topo">
+        <span className="fin-item__nome">{i.identifier ?? formatDateBr(i.acquired_on)}</span>
+        <span className="fin-legenda">{i.status === 'vendido' ? T.estoque.sold : i.status === 'trocado' ? T.troca.traded : `${Math.max(0, daysBetween(i.acquired_on, today))} ${T.estoque.daysIn}`}</span>
+      </div>
+      {i.acquired_via === 'troca' ? <span className="fin-legenda">{T.troca.via}</span> : null}
+      <p>{T.estoque.costLabel}: {formatCents(i.cost_cents)}{i.asking_price_cents !== null ? ` · ${T.estoque.askingLabel}: ${formatCents(i.asking_price_cents)}` : ''}</p>
+      {confirmDelete?.id === i.id ? (
+        <div className="fin-stack" role="alertdialog" aria-label={T.estoque.confirmDelete}>
+          <p>{T.estoque.confirmDelete}</p>
+          <div className="fin-row">
+            <Botao onClick={doDelete} disabled={saving}>{T.estoque.confirmYes}</Botao>
+            <Botao onClick={() => setConfirmDelete(null)}>{T.estoque.confirmNo}</Botao>
+          </div>
+        </div>
+      ) : i.status === 'em_estoque' && !panel ? (
+        <div className="fin-row">
+          {can('financas.sale.create') ? <Botao onClick={() => openSell(i)}>{T.estoque.sell}</Botao> : null}
+          {can('financas.sale.create') && can('financas.stock.create') ? <Botao onClick={() => openTrade(i)}>{T.troca.open}</Botao> : null}
+          {can('financas.stock.update') ? <Botao icon={Pencil} onClick={() => openEditItem(i)}>{T.produtos.editItem}</Botao> : null}
+          {can('financas.stock.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(i); }}>{T.estoque.delete}</Botao> : null}
+        </div>
+      ) : null}
+    </li>
+  );
+
   return (
     <div className="fin-stack">
       <div className="fin-between">
         <h2>{T.estoque.title}</h2>
-        {can('financas.stock.create') && !panel ? <Botao icon={Plus} onClick={openAdd}>{T.estoque.open}</Botao> : null}
+        {can('financas.stock.create') && !panel ? <Botao icon={Plus} onClick={() => openBuy()}>{T.produtos.buyTitle}</Botao> : null}
+      </div>
+      <div className="fin-seg2" role="group" aria-label={T.estoque.title}>
+        {([['produtos', T.produtos.segProducts], ['compras', T.produtos.segBuys]] as const).map(([id, label]) => (
+          <button key={id} type="button" className="fin-pilltab" aria-pressed={seg === id} onClick={() => { setSeg(id); setDone(null); }}>{label}</button>
+        ))}
       </div>
       {done ? <Sucesso>{done}</Sucesso> : null}
       {formError && !panel ? <Estado kind="erro">{formError}</Estado> : null}
 
-      {panel?.kind === 'add' ? (
+      {panel?.kind === 'buy' ? (
         <Card>
-          <form className="fin-stack" onSubmit={submitAdd} noValidate>
-            <h2>{T.estoque.formTitle}</h2>
-            <Campo label={T.estoque.name} hint={T.estoque.nameHint} error={addErr.name}>
-              {(p) => <input {...p} maxLength={120} value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />}
+          <form className="fin-stack" onSubmit={submitBuy} noValidate>
+            <h2>{T.produtos.buyTitle}</h2>
+            <Campo label={T.produtos.buyProduct} hint={T.produtos.buyProductHint} error={buyErr.product}>
+              {(p) => (
+                <>
+                  <input {...p} list="fin-lista-produtos" maxLength={120} autoComplete="off" value={buy.product} onChange={(e) => setBuy({ ...buy, product: e.target.value })} />
+                  <datalist id="fin-lista-produtos">{prodList.map((x) => <option key={x.product_id} value={x.name} />)}</datalist>
+                </>
+              )}
             </Campo>
+            {matchProduct ? <p className="fin-legenda">{matchProduct.name}: {matchProduct.in_stock} {T.produtos.inStockLabel}</p> : null}
             <div className="fin-grid2">
-              <Campo label={T.estoque.identifier}>{(p) => <input {...p} maxLength={60} value={add.identifier} onChange={(e) => setAdd({ ...add, identifier: e.target.value })} />}</Campo>
-              <Campo label={T.estoque.date} error={addErr.date}>{(p) => <input {...p} type="date" value={add.date} onChange={(e) => setAdd({ ...add, date: e.target.value })} />}</Campo>
-              <Campo label={T.estoque.cost} error={addErr.cost}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={add.cost} onChange={(e) => setAdd({ ...add, cost: e.target.value })} />}</Campo>
-              <Campo label={T.estoque.asking} error={addErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={add.asking} onChange={(e) => setAdd({ ...add, asking: e.target.value })} />}</Campo>
+              <Campo label={T.produtos.quantity} hint={T.produtos.quantityHint} error={buyErr.qty}>{(p) => <input {...p} inputMode="numeric" autoComplete="off" value={buy.qty} onChange={(e) => setBuy({ ...buy, qty: e.target.value })} />}</Campo>
+              <Campo label={T.produtos.costEach} error={buyErr.cost}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={buy.cost} onChange={(e) => setBuy({ ...buy, cost: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.date} error={buyErr.date}>{(p) => <input {...p} type="date" value={buy.date} onChange={(e) => setBuy({ ...buy, date: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.asking} error={buyErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={buy.asking} onChange={(e) => setBuy({ ...buy, asking: e.target.value })} />}</Campo>
             </div>
-            <Campo label={T.estoque.from}>{(p) => <input {...p} maxLength={120} value={add.from} onChange={(e) => setAdd({ ...add, from: e.target.value })} />}</Campo>
+            {qty !== null && qty > 1 ? <p className="fin-legenda">{T.produtos.identifierOff}</p> : (
+              <Campo label={T.estoque.identifier}>{(p) => <input {...p} maxLength={60} value={buy.identifier} onChange={(e) => setBuy({ ...buy, identifier: e.target.value })} />}</Campo>
+            )}
+            <Campo label={T.estoque.from}>{(p) => <input {...p} maxLength={120} value={buy.from} onChange={(e) => setBuy({ ...buy, from: e.target.value })} />}</Campo>
+            {qty !== null && buyCost !== null && buyCost > 0 ? <p aria-live="polite"><strong>{T.produtos.buyTotal}: </strong>{qty} × {formatCents(buyCost)} = {formatCents(qty * buyCost)}</p> : null}
             {can('financas.transaction.create') ? (
               <>
-                <label className="fin-check"><input type="checkbox" checked={add.pay} onChange={(e) => setAdd({ ...add, pay: e.target.checked })} /><span>{T.estoque.pay}</span></label>
-                {add.pay ? (
+                <label className="fin-check"><input type="checkbox" checked={buy.pay} onChange={(e) => setBuy({ ...buy, pay: e.target.checked })} /><span>{T.estoque.pay}</span></label>
+                {buy.pay ? (
                   <Campo label={T.estoque.account}>
                     {(p) => (
-                      <select {...p} value={add.account} onChange={(e) => setAdd({ ...add, account: e.target.value })}>
+                      <select {...p} value={buy.account} onChange={(e) => setBuy({ ...buy, account: e.target.value })}>
                         {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                       </select>
                     )}
@@ -166,7 +309,53 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               </>
             ) : null}
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-            <Botao variant="principal" type="submit" disabled={saving}>{T.estoque.save}</Botao>
+            <Botao variant="principal" type="submit" disabled={saving}>{T.produtos.buySave}</Botao>
+            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
+          </form>
+        </Card>
+      ) : null}
+
+      {panel?.kind === 'product' ? (
+        <Card>
+          <form className="fin-stack" onSubmit={submitProduct} noValidate>
+            <h2>{panel.edit ? T.produtos.editProductTitle : T.produtos.newProductTitle}</h2>
+            <Campo label={T.produtos.productName} hint={panel.edit ? T.produtos.renameWarn : T.produtos.productNameHint} error={prodErr.name}>
+              {(p) => <input {...p} maxLength={120} value={prod.name} onChange={(e) => setProd({ ...prod, name: e.target.value })} />}
+            </Campo>
+            <div className="fin-grid2">
+              <Campo label={T.produtos.minStock} hint={T.produtos.minStockHint} error={prodErr.min}>{(p) => <input {...p} inputMode="numeric" autoComplete="off" value={prod.min} onChange={(e) => setProd({ ...prod, min: e.target.value })} />}</Campo>
+              <Campo label={T.produtos.askingDefault} error={prodErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={prod.asking} onChange={(e) => setProd({ ...prod, asking: e.target.value })} />}</Campo>
+            </div>
+            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
+            <Botao variant="principal" type="submit" disabled={saving}>{T.produtos.saveProduct}</Botao>
+            <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
+            {panel.edit && panel.edit.units_total === 0 && can('financas.stock.delete') ? (
+              confirmDeleteProduct ? (
+                <div className="fin-stack" role="alertdialog" aria-label={T.produtos.confirmDeleteProduct}>
+                  <p>{T.produtos.confirmDeleteProduct}</p>
+                  <div className="fin-row">
+                    <Botao onClick={doDeleteProduct} disabled={saving}>{T.estoque.confirmYes}</Botao>
+                    <Botao onClick={() => setConfirmDeleteProduct(null)}>{T.estoque.confirmNo}</Botao>
+                  </div>
+                </div>
+              ) : <Botao icon={Trash2} onClick={() => setConfirmDeleteProduct(panel.edit ?? null)}>{T.produtos.deleteProduct}</Botao>
+            ) : null}
+          </form>
+        </Card>
+      ) : null}
+
+      {panel?.kind === 'editItem' ? (
+        <Card>
+          <form className="fin-stack" onSubmit={submitEditItem} noValidate>
+            <h2>{T.produtos.editItemTitle}: {panel.item.name}</h2>
+            <div className="fin-grid2">
+              <Campo label={T.estoque.cost} hint={T.produtos.costFixHint} error={edErr.cost}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={ed.cost} onChange={(e) => setEd({ ...ed, cost: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.asking} error={edErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={ed.asking} onChange={(e) => setEd({ ...ed, asking: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.identifier}>{(p) => <input {...p} maxLength={60} value={ed.identifier} onChange={(e) => setEd({ ...ed, identifier: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.from}>{(p) => <input {...p} maxLength={120} value={ed.from} onChange={(e) => setEd({ ...ed, from: e.target.value })} />}</Campo>
+            </div>
+            {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
+            <Botao variant="principal" type="submit" disabled={saving}>{T.produtos.saveItem}</Botao>
             <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
           </form>
         </Card>
@@ -236,48 +425,108 @@ export function Estoque({ org, can, version, bump }: PageProps) {
 
       {panel?.kind === 'trade' ? (
         <TrocaForm
-          org={org} stock={stock.data ?? []} accounts={accounts.data ?? []} defaultAccount={defaultAccount} initialOutId={panel.item.id}
-          onDone={() => { setPanel(null); setDone(T.troca.saved); stock.reload(); bump(); }}
+          org={org} stock={allItems} accounts={accounts.data ?? []} defaultAccount={defaultAccount} initialOutId={panel.item.id}
+          onDone={() => flash(T.troca.saved)}
           onCancel={() => setPanel(null)}
         />
       ) : null}
 
-      <label className="fin-check"><input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} /><span>{T.estoque.showSold}</span></label>
+      {seg === 'produtos' ? (
+        <>
+          {low.length > 0 || stalled.length > 0 ? (
+            <Card>
+              <h2>{T.produtos.attentionTitle}</h2>
+              {low.length > 0 ? (
+                <>
+                  <p><strong>{T.produtos.lowTitle}</strong></p>
+                  <ul className="fin-lista">
+                    {low.map((p) => (
+                      <li key={p.product_id} className="fin-item">
+                        <div className="fin-item__topo">
+                          <span className="fin-item__nome">{p.name}</span>
+                          <span className="fin-legenda">{p.in_stock === 0 ? T.produtos.noneLeft : `${T.produtos.lowLine} ${p.in_stock}`}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {stalled.length > 0 ? (
+                <>
+                  <p><strong>{T.produtos.stalledTitle}</strong></p>
+                  <ul className="fin-lista">
+                    {stalled.map((p) => (
+                      <li key={p.product_id} className="fin-item">
+                        <div className="fin-item__topo">
+                          <span className="fin-item__nome">{p.name} ({p.in_stock})</span>
+                          <span className="fin-legenda">{p.daysStuck} {T.produtos.stalledLine}</span>
+                        </div>
+                        <span className="fin-legenda">{formatCents(p.stock_cost_cents)} {T.produtos.parked}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </Card>
+          ) : null}
 
-      {items.length === 0 ? (
-        (stock.data ?? []).length > 0
-          ? <Estado kind="vazio" title={T.estoque.allSoldTitle}>{T.estoque.allSoldBody}</Estado>
-          : <Estado kind="vazio" title={T.estoque.emptyTitle}>{T.estoque.emptyBody}</Estado>
+          <div className="fin-between">
+            <label className="fin-check"><input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} /><span>{T.estoque.showSold}</span></label>
+            {can('financas.stock.create') && !panel ? <Botao icon={Plus} onClick={() => openProduct()}>{T.produtos.newProduct}</Botao> : null}
+          </div>
+
+          {prodList.length === 0 ? (
+            <Estado kind="vazio" title={T.produtos.emptyTitle}>{T.produtos.emptyBody}</Estado>
+          ) : (
+            <div className="fin-cols2">
+              {prodList.map((p) => {
+                const units = unitsOf(p);
+                const isOpen = open === p.product_id;
+                const profit = p.profit_cents;
+                return (
+                  <Card key={p.product_id}>
+                    <div className="fin-item__topo">
+                      <h2>{p.name}</h2>
+                      {p.min_stock > 0 && p.in_stock <= p.min_stock ? <span className="fin-legenda">{p.in_stock === 0 ? T.produtos.noneLeft : `${T.produtos.lowLine} ${p.in_stock}`}</span> : null}
+                    </div>
+                    <p><strong>{p.in_stock}</strong> {T.produtos.inStockLabel} · {formatCents(p.stock_cost_cents)} {T.produtos.parked}</p>
+                    <div className="fin-grid2">
+                      <div><p className="fin-muted">{T.produtos.boughtLabel}</p><strong>{p.units_total}</strong></div>
+                      <div><p className="fin-muted">{T.produtos.soldLabel}</p><strong>{p.sold_count}</strong></div>
+                      <div><p className="fin-muted">{T.produtos.revenueLabel}</p><strong>{formatCents(p.revenue_cents)}</strong></div>
+                      <div><p className="fin-muted">{profit < 0 ? T.produtos.lossLabel : T.produtos.profitLabel}</p><Valor direction={profit < 0 ? 'saida' : 'entrada'} cents={Math.abs(profit)} /></div>
+                    </div>
+                    {p.avg_days_to_sell !== null ? <p className="fin-legenda">{T.produtos.avgDays} {p.avg_days_to_sell} {T.produtos.days}{p.last_sold_on ? ` · ${T.produtos.lastSold}: ${formatDateBr(p.last_sold_on)}` : ''}</p> : null}
+                    {!panel ? (
+                      <div className="fin-row">
+                        {can('financas.stock.create') ? <Botao icon={ShoppingCart} onClick={() => openBuy(p.name)}>{T.produtos.buyMore}</Botao> : null}
+                        {can('financas.stock.update') ? <Botao icon={Pencil} onClick={() => openProduct(p)}>{T.produtos.editItem}</Botao> : null}
+                        {units.length > 0 || p.units_total > 0 ? <Botao onClick={() => setOpen(isOpen ? null : p.product_id)} aria-expanded={isOpen}>{isOpen ? T.produtos.hideUnits : T.produtos.showUnits}</Botao> : null}
+                      </div>
+                    ) : null}
+                    {isOpen ? (units.length === 0 ? <p className="fin-muted">{T.estoque.allSoldBody}</p> : <ul className="fin-lista">{units.map(renderUnit)}</ul>) : null}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
       ) : (
         <Card>
-          <ul className="fin-lista">
-            {items.map((i) => (
-              <li key={i.id} className="fin-item">
-                <div className="fin-item__topo">
-                  <span className="fin-item__nome">{i.name}</span>
-                  <span className="fin-legenda">{i.status === 'vendido' ? T.estoque.sold : i.status === 'trocado' ? T.troca.traded : `${Math.max(0, daysBetween(i.acquired_on, today))} ${T.estoque.daysIn}`}</span>
-                </div>
-                {i.identifier ? <span className="fin-legenda">{i.identifier}</span> : null}
-                {i.acquired_via === 'troca' ? <span className="fin-legenda">{T.troca.via}</span> : null}
-                <p>{T.estoque.costLabel}: {formatCents(i.cost_cents)}{i.asking_price_cents !== null ? ` · ${T.estoque.askingLabel}: ${formatCents(i.asking_price_cents)}` : ''}</p>
-                {confirmDelete?.id === i.id ? (
-                  <div className="fin-stack" role="alertdialog" aria-label={T.estoque.confirmDelete}>
-                    <p>{T.estoque.confirmDelete}</p>
-                    <div className="fin-row">
-                      <Botao onClick={doDelete} disabled={saving}>{T.estoque.confirmYes}</Botao>
-                      <Botao onClick={() => setConfirmDelete(null)}>{T.estoque.confirmNo}</Botao>
-                    </div>
+          <h2>{T.produtos.recentBuys}</h2>
+          {buys.length === 0 ? <p className="fin-muted">{T.produtos.noBuys}</p> : (
+            <ul className="fin-lista">
+              {buys.map((b) => (
+                <li key={b.key} className="fin-item">
+                  <div className="fin-item__topo">
+                    <span className="fin-item__nome">{b.qty}× {b.name}</span>
+                    <Valor direction="saida" cents={b.qty * b.cost} withIcon={false} />
                   </div>
-                ) : i.status === 'em_estoque' && !panel ? (
-                  <div className="fin-row">
-                    {can('financas.sale.create') ? <Botao onClick={() => openSell(i)}>{T.estoque.sell}</Botao> : null}
-                    {can('financas.sale.create') && can('financas.stock.create') ? <Botao onClick={() => openTrade(i)}>{T.troca.open}</Botao> : null}
-                    {can('financas.stock.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(i); }}>{T.estoque.delete}</Botao> : null}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+                  <span className="fin-legenda">{formatDateBr(b.date)} · {formatCents(b.cost)} {T.produtos.each}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
     </div>

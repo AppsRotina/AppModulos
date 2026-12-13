@@ -388,6 +388,61 @@ const resB = (await rows(await call(`/rest/v1/financas_v_item_results?id=eq.${it
 const resB2 = (await rows(await call(`/rest/v1/financas_v_item_results?item_id=eq.${itemB}&select=status,cost_cents,sale_price_cents,fee_cents,profit_cents`, { token: owner.token })))[0];
 check("resultado por aparelho vendido: custo, preço, taxa e lucro", resB2?.status === "vendido" && resB2?.cost_cents === 10000 && resB2?.sale_price_cents === 33367 && resB2?.fee_cents === 501 && resB2?.profit_cents === 22866, JSON.stringify(resB2) + resB.length);
 
+console.log("\nCenário 10b: produtos, quantidade e resumo por produto");
+const many = (body, token = owner.token) => rpc("financas_add_stock_many", { _organization_id: orgId, _acquired_on: "2026-12-03", ...body }, token);
+const prodRows = async (token = owner.token) => rows(await call(`/rest/v1/financas_v_product_summary?organization_id=eq.${orgId}&select=*`, { token }));
+const prodByName = async (n) => (await prodRows()).find((p) => p.name.toLowerCase() === n.toLowerCase());
+r = await many({ _name: "Controle PlayStation", _quantity: 5, _cost_cents: 15000, _asking_cents: 22000, _pay: true });
+check("5 controles entram de uma vez", r.status === 200 && (await json(r)) === 5, `status ${r.status}`);
+let ctl = await prodByName("Controle PlayStation");
+check("resumo do produto: 5 em estoque, R$ 750,00 parados, nada vendido", ctl?.units_total === 5 && ctl?.in_stock === 5 && ctl?.stock_cost_cents === 75000 && ctl?.sold_count === 0, JSON.stringify(ctl));
+const ctlTx = await rows(await call(`/rest/v1/financas_transactions?description=eq.${encodeURIComponent("Compra: Controle PlayStation")}&select=amount_cents,direction`, { token: owner.token }));
+check("cada controle gerou a sua saída de R$ 150,00 (total R$ 750,00)", ctlTx.length === 5 && ctlTx.every((t) => t.amount_cents === 15000 && t.direction === "saida"), String(ctlTx.length));
+r = await many({ _name: "  controle playstation ", _quantity: 2, _cost_cents: 16000, _pay: false });
+const allCtl = (await prodRows()).filter((p) => p.name.toLowerCase().includes("controle playstation"));
+check("nome igual (maiúsculas e espaços diferentes) soma no mesmo produto", r.status === 200 && allCtl.length === 1 && allCtl[0].in_stock === 7, JSON.stringify(allCtl.map((p) => p.in_stock)));
+check("custo médio fica possível: R$ 750,00 + R$ 320,00 = R$ 1.070,00 em estoque", allCtl[0].stock_cost_cents === 107000, String(allCtl[0].stock_cost_cents));
+check("quantidade 0 é recusada", (await many({ _name: "X", _quantity: 0 })).status >= 400);
+check("quantidade 201 é recusada", (await many({ _name: "X", _quantity: 201 })).status >= 400);
+check("IMEI com quantidade 2 é recusado", (await many({ _name: "Celular", _quantity: 2, _identifier: "IMEI-QTD-1" })).status >= 400);
+check("IMEI com quantidade 1 funciona", (await many({ _name: "Celular", _quantity: 1, _identifier: "IMEI-QTD-1", _cost_cents: 100000 })).status === 200);
+check("leitor não cadastra estoque", (await many({ _name: "Intruso 2", _quantity: 1 }, viewer.token)).status >= 400);
+check("pessoa de fora não cadastra estoque", (await many({ _name: "Intruso 3", _quantity: 1 }, outsider.token)).status >= 400);
+check("leitor vê o resumo por produto e a pessoa de fora não", (await prodRows(viewer.token)).length > 0 && (await prodRows(outsider.token)).length === 0);
+
+const ctlItems = await rows(await call(`/rest/v1/financas_stock_items?product_id=eq.${ctl.product_id}&status=eq.em_estoque&cost_cents=eq.15000&select=id&limit=2`, { token: owner.token }));
+r = await rpc("financas_register_sale", { _organization_id: orgId, _stock_item_id: ctlItems[0].id, _price_cents: 22000, _sold_on: "2026-12-07", _payment_method: "pix" }, member.token);
+check("vende 1 controle", r.status === 200, `status ${r.status}`);
+r = await rpc("financas_register_sale", { _organization_id: orgId, _stock_item_id: ctlItems[1].id, _price_cents: 21000, _sold_on: "2026-12-10", _payment_method: "pix" }, member.token);
+ctl = await prodByName("Controle PlayStation");
+check("resumo: 2 vendidos, 5 em estoque, faturou R$ 430,00, lucro R$ 130,00", ctl?.sold_count === 2 && ctl?.in_stock === 5 && ctl?.revenue_cents === 43000 && ctl?.profit_cents === 13000, JSON.stringify(ctl));
+check("tempo médio para vender: 6 dias (4 e 7 dias, arredondado)", ctl?.avg_days_to_sell === 6, String(ctl?.avg_days_to_sell));
+check("produto mais antigo parado e último dia de venda", ctl?.oldest_stock_on === "2026-12-03" && ctl?.last_sold_on === "2026-12-10", `${ctl?.oldest_stock_on} ${ctl?.last_sold_on}`);
+
+r = await rpc("financas_update_product", { _organization_id: orgId, _product_id: ctl.product_id, _name: "Controle PS5", _min_stock: 3, _asking_cents: 23000 }, owner.token);
+const ps5 = await prodByName("Controle PS5");
+const namesLeft = await rows(await call(`/rest/v1/financas_stock_items?product_id=eq.${ctl.product_id}&select=name`, { token: owner.token }));
+check("renomear o produto renomeia todas as unidades (inclusive vendidas) e guarda o mínimo", r.status < 300 && ps5?.min_stock === 3 && ps5?.asking_price_cents === 23000 && namesLeft.length === 7 && namesLeft.every((n) => n.name === "Controle PS5"), JSON.stringify(namesLeft.length));
+r = await rpc("financas_update_product", { _organization_id: orgId, _product_id: ctl.product_id, _name: "celular", _min_stock: 0 }, owner.token);
+check("não deixa dois produtos com o mesmo nome", r.status >= 400);
+check("leitor não edita produto", (await rpc("financas_update_product", { _organization_id: orgId, _product_id: ctl.product_id, _name: "Hack", _min_stock: 0 }, viewer.token)).status >= 400);
+r = await call(`/rest/v1/financas_stock_items?id=eq.${ctlItems[0].id}`, { method: "PATCH", token: owner.token, body: { name: "Outro nome" }, prefer: "return=representation" });
+check("nome da unidade não muda direto (só pelo produto)", r.status >= 400);
+
+const emptyId = await json(await rpc("financas_create_product", { _organization_id: orgId, _name: "Produto vazio", _min_stock: 2, _asking_cents: 5000 }, member.token));
+check("membro cadastra produto sem unidades", typeof emptyId === "string");
+check("produto repetido é recusado", (await rpc("financas_create_product", { _organization_id: orgId, _name: "PRODUTO VAZIO" }, member.token)).status >= 400);
+check("produto com unidades não pode ser apagado", (await rpc("financas_delete_product", { _organization_id: orgId, _product_id: ctl.product_id }, owner.token)).status >= 400);
+check("produto sem unidades pode ser apagado", (await rpc("financas_delete_product", { _organization_id: orgId, _product_id: emptyId }, owner.token)).status < 300 && !(await prodByName("Produto vazio")));
+
+const one = (await rows(await call(`/rest/v1/financas_stock_items?product_id=eq.${ctl.product_id}&status=eq.em_estoque&cost_cents=eq.15000&select=id&limit=1`, { token: owner.token })))[0];
+r = await call(`/rest/v1/financas_stock_items?id=eq.${one.id}`, { method: "PATCH", token: member.token, body: { cost_cents: 14000, asking_price_cents: 24000 }, prefer: "return=representation" });
+const oneTx = (await rows(await call(`/rest/v1/financas_transactions?stock_item_id=eq.${one.id}&select=amount_cents`, { token: owner.token })))[0];
+check("corrigir o custo de uma unidade acerta a saída da compra na conta (R$ 140,00)", r.status === 200 && oneTx?.amount_cents === 14000, JSON.stringify(oneTx));
+await call(`/rest/v1/financas_stock_items?id=eq.${one.id}`, { method: "PATCH", token: member.token, body: { cost_cents: 0 } });
+check("custo zerado remove a saída da compra", (await rows(await call(`/rest/v1/financas_transactions?stock_item_id=eq.${one.id}&select=id`, { token: owner.token }))).length === 0);
+check("leitor não edita unidade", (await call(`/rest/v1/financas_stock_items?id=eq.${one.id}`, { method: "PATCH", token: viewer.token, body: { cost_cents: 1 }, prefer: "return=representation" }).then(rows)).length === 0);
+
 console.log("\nCenário 11: módulo desligado de novo");
 r = await rpc("set_organization_module", { _organization_id: orgId, _module_key: "financas", _enabled: false }, owner.token);
 check("proprietário desativa o módulo", r.status === 204 || r.status === 200, `status ${r.status}`);

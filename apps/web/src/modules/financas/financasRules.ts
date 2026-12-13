@@ -153,3 +153,33 @@ export function addMonthsIso(iso: string, months: number): string {
 export function installmentDueDates(firstDueIso: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) => addMonthsIso(firstDueIso, i));
 }
+
+/** Quantidade válida (inteiro de 1 a 200) ou null. */
+export function parseQuantity(raw: string): number | null {
+  const t = raw.trim();
+  if (!/^\d{1,3}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && n <= 200 ? n : null;
+}
+
+export type ProductLike = {
+  name: string; min_stock: number; in_stock: number; stock_cost_cents: number; oldest_stock_on: string | null;
+};
+/** Dias sem vender para considerar um produto parado. */
+export const STALLED_DAYS = 30;
+
+/** Produtos com estoque mínimo definido que chegaram nele (ou zeraram). Os mais vazios primeiro. */
+export function lowStock<T extends ProductLike>(products: T[]): T[] {
+  return products.filter((p) => p.min_stock > 0 && p.in_stock <= p.min_stock)
+    .sort((a, b) => a.in_stock - b.in_stock || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Produtos cuja unidade mais antiga em estoque já passou de N dias. Os mais antigos primeiro. */
+export function stalledProducts<T extends ProductLike>(products: T[], todayIso: string, days: number = STALLED_DAYS): (T & { daysStuck: number })[] {
+  const toUtc = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+  return products
+    .filter((p) => p.in_stock > 0 && p.oldest_stock_on !== null)
+    .map((p) => ({ ...p, daysStuck: Math.round((toUtc(todayIso) - toUtc(p.oldest_stock_on as string)) / 86_400_000) }))
+    .filter((p) => p.daysStuck >= days)
+    .sort((a, b) => b.daysStuck - a.daysStuck);
+}

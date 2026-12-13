@@ -16,7 +16,7 @@ export interface Tx {
   source: string; sale_id: string | null; stock_item_id: string | null;
 }
 export interface StockItem {
-  id: string; name: string; identifier: string | null; cost_cents: number; asking_price_cents: number | null;
+  id: string; product_id: string | null; name: string; identifier: string | null; cost_cents: number; asking_price_cents: number | null;
   status: 'em_estoque' | 'vendido' | 'trocado'; acquired_via: 'compra' | 'troca'; acquired_on: string; acquired_from: string | null; sold_on: string | null;
 }
 export interface SaleProfit {
@@ -42,6 +42,12 @@ export interface ItemResult {
   profit_cents: number | null; open_cents: number | null; origin_names: string | null; traded_for_names: string | null;
 }
 
+export interface ProductSummary {
+  product_id: string; name: string; min_stock: number; asking_price_cents: number | null;
+  units_total: number; in_stock: number; stock_cost_cents: number; sold_count: number; traded_count: number;
+  revenue_cents: number; profit_cents: number; avg_days_to_sell: number | null; oldest_stock_on: string | null; last_sold_on: string | null;
+}
+
 type Result<T> = { data: T; error: null } | { data: null; error: string };
 
 async function run<T>(p: PromiseLike<{ data: T | null; error: { code?: string; message?: string } | null }>): Promise<Result<T>> {
@@ -64,6 +70,7 @@ export const api = {
       .gte('occurred_on', from).lt('occurred_on', toExclusive)
       .order('occurred_on', { ascending: false }).order('created_at', { ascending: false }).limit(500)),
   stock: (org: string) => run<StockItem[]>(supabase.from('financas_stock_items').select('*').eq('organization_id', org).order('acquired_on', { ascending: false })),
+  products: (org: string) => run<ProductSummary[]>(supabase.from('financas_v_product_summary').select('*').eq('organization_id', org).order('name')),
   sales: (org: string) => run<SaleProfit[]>(supabase.from('financas_v_sales_profit').select('*').eq('organization_id', org).order('sold_on', { ascending: false }).limit(500)),
 
   fees: (org: string) => run<FeeRule[]>(supabase.from('financas_fee_rules').select('id,method,installments,rate_bp').eq('organization_id', org).order('method').order('installments')),
@@ -88,6 +95,11 @@ export const api = {
   deleteStock: (id: string) => run(supabase.from('financas_stock_items').delete().eq('id', id).select('id')),
 
   addStock: (args: Record<string, unknown>) => run(supabase.rpc('financas_add_stock', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
+  addStockMany: (args: Record<string, unknown>) => run(supabase.rpc('financas_add_stock_many', args).then((r) => ({ data: r.error ? null : (r.data as number), error: r.error }))),
+  createProduct: (args: Record<string, unknown>) => run(supabase.rpc('financas_create_product', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
+  updateProduct: (args: Record<string, unknown>) => run(supabase.rpc('financas_update_product', args).then((r) => ({ data: r.error ? null : true, error: r.error }))),
+  deleteProduct: (org: string, id: string) => run(supabase.rpc('financas_delete_product', { _organization_id: org, _product_id: id }).then((r) => ({ data: r.error ? null : true, error: r.error }))),
+  updateStock: (id: string, patch: Record<string, unknown>) => run(supabase.from('financas_stock_items').update(patch).eq('id', id).select('id')),
   registerSale: (args: Record<string, unknown>) => run(supabase.rpc('financas_register_sale', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
   registerTrade: (args: Record<string, unknown>) => run(supabase.rpc('financas_register_trade', args).then((r) => ({ data: r.error ? null : (r.data as string), error: r.error }))),
   undoTrade: (org: string, tradeId: string) => run(supabase.rpc('financas_undo_trade', { _organization_id: org, _trade_id: tradeId }).then((r) => ({ data: r.error ? null : true, error: r.error }))),

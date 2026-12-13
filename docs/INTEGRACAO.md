@@ -108,6 +108,13 @@ extrato (OFX/CSV), Open Finance e lançamentos recorrentes.
 - **Áudio:** mensagens de voz (até 60 segundos e 2 MB) são baixadas do Telegram e transcritas com o Whisper da OpenAI (`OPENAI_API_KEY`), e o texto segue o mesmo caminho da mensagem escrita, com confirmação. Só quem vinculou gasta transcrição, e há limite de 30 áudios por hora por pessoa.
 - **Ficou de fora do bot:** trocas e vendas parceladas.
 
+## 10b. Produtos e quantidade (migração 20261211000001)
+- `financas_products`: nome único por loja, estoque mínimo e preço sugerido. Cada unidade continua sendo uma linha de `financas_stock_items` (com `product_id`), então lucro por unidade, venda e troca não mudam.
+- Toda unidade nova é ligada ao produto de mesmo nome por gatilho (vale para tela, bot e trocas). O nome da unidade só muda pelo produto (`financas_update_product`).
+- RPCs: `financas_add_stock_many` (quantidade, custo por unidade, tudo numa transação), `financas_create_product`, `financas_update_product`, `financas_delete_product`. View `financas_v_product_summary` (comprei, em estoque, vendidos, faturamento, lucro, dias para vender).
+- Corrigir o custo de uma unidade em estoque acerta a saída da compra na conta.
+- Sem permissões novas: usa `financas.stock.*`.
+
 ## 11. Decisão de design: cor de destaque
 
 A cor de ação do design system (rosa `#ee108c`, contraste de 4,1:1 com texto branco) foi trocada, a pedido, por verde-azulado `#0f766e` (5,5:1), com `#115e59` no estado pressionado e `#5eead4` no tema escuro. Os tokens passaram de `rosa*` para `destaque*` (`--fin-destaque`, `--fin-destaque-claro`, `--fin-destaque-palido`). Isso foge do manual da marca "Descomplicando Sites" e vale só dentro do módulo. Para voltar ao rosa, basta trocar os valores em `theme/tokens.ts` e `theme/tokens.css`.
