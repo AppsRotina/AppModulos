@@ -29,6 +29,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [panel, setPanel] = useState<Panel>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [showSold, setShowSold] = useState(false);
+  const [q, setQ] = useState('');
   const [done, setDone] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -226,6 +227,17 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     }
     return [...m.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   })();
+
+  // produtos variam a cada compra: some o que já acabou (a menos que peça ou busque) e os mais recentes vêm primeiro
+  const lastBuy = new Map<string, string>();
+  for (const i of allItems) if (i.product_id && (lastBuy.get(i.product_id) ?? '') < i.acquired_on) lastBuy.set(i.product_id, i.acquired_on);
+  const query = norm(q);
+  const shownProducts = prodList
+    .filter((p) => (query ? norm(p.name).includes(query) : showSold || p.in_stock > 0))
+    .sort((a, b) => (lastBuy.get(b.product_id) ?? '').localeCompare(lastBuy.get(a.product_id) ?? '') || a.name.localeCompare(b.name, 'pt-BR'));
+  const hiddenCount = prodList.length - prodList.filter((p) => showSold || p.in_stock > 0).length;
+  const totalUnits = prodList.reduce((s, p) => s + p.in_stock, 0);
+  const totalParked = prodList.reduce((s, p) => s + p.stock_cost_cents, 0);
 
   const unitsOf = (p: ProductSummary) => allItems.filter((i) => i.product_id === p.product_id && (showSold || i.status === 'em_estoque'));
 
@@ -470,6 +482,17 @@ export function Estoque({ org, can, version, bump }: PageProps) {
             </Card>
           ) : null}
 
+          {prodList.length > 0 ? (
+            <Card>
+              <div className="fin-grid2">
+                <div><p className="fin-muted">{T.produtos.totalUnits}</p><strong>{totalUnits}</strong></div>
+                <div><p className="fin-muted">{T.produtos.totalParked}</p><strong>{formatCents(totalParked)}</strong></div>
+              </div>
+            </Card>
+          ) : null}
+          {prodList.length > 4 ? (
+            <Campo label={T.produtos.search}>{(p) => <input {...p} type="search" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />}</Campo>
+          ) : null}
           <div className="fin-between">
             <label className="fin-check"><input type="checkbox" checked={showSold} onChange={(e) => setShowSold(e.target.checked)} /><span>{T.estoque.showSold}</span></label>
             {can('financas.stock.create') && !panel ? <Botao icon={Plus} onClick={() => openProduct()}>{T.produtos.newProduct}</Botao> : null}
@@ -477,9 +500,11 @@ export function Estoque({ org, can, version, bump }: PageProps) {
 
           {prodList.length === 0 ? (
             <Estado kind="vazio" title={T.produtos.emptyTitle}>{T.produtos.emptyBody}</Estado>
+          ) : shownProducts.length === 0 ? (
+            <Estado kind="vazio" title={query ? T.produtos.noMatchTitle : T.estoque.allSoldTitle}>{query ? T.produtos.noMatchBody : T.estoque.allSoldBody}</Estado>
           ) : (
             <div className="fin-cols2">
-              {prodList.map((p) => {
+              {shownProducts.map((p) => {
                 const units = unitsOf(p);
                 const isOpen = open === p.product_id;
                 const profit = p.profit_cents;
@@ -510,6 +535,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               })}
             </div>
           )}
+          {!query && !showSold && hiddenCount > 0 ? <p className="fin-legenda">{hiddenCount} {hiddenCount === 1 ? T.produtos.hiddenOne : T.produtos.hiddenMany}</p> : null}
         </>
       ) : (
         <Card>
