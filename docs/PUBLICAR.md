@@ -86,6 +86,65 @@ Se ainda assim não aparecer, tente: **Vercel → Account Settings → Authentic
 
 Papéis do convite: **Membro** registra e edita (não exclui), **Leitor** só consulta, **Administrador** faz tudo, menos apagar a loja.
 
+## Bot do Telegram com áudio (para registrar falando)
+Com o bot, seu marido manda uma mensagem de texto **ou um áudio** ("vendi iPhone 11 por 2500 no pix"), o bot mostra um resumo, ele toca em **Confirmar e gravar** e o registro entra no app. Nada é gravado sem a confirmação.
+
+**O que precisa (tudo seu, nada vai para o GitHub):**
+| Peça | Para que serve | Custo |
+|---|---|---|
+| Bot do Telegram (BotFather) | O "contato" que recebe as mensagens | Grátis |
+| Chave da Anthropic (Claude) | Entender o que a frase quer dizer | Pago por uso, bem pouco por mensagem. **Confira os preços no site.** |
+| Chave da OpenAI | Transformar o áudio em texto | Pago por uso, centavos por minuto de áudio. **Confira os preços no site.** |
+
+Nos sites da Anthropic e da OpenAI, defina um **limite mensal de gasto** (por exemplo, R$ 20) para nunca ter surpresa. O bot também limita cada pessoa a 30 áudios por hora, e áudios com mais de 60 segundos são recusados.
+
+### Passo A. Criar o bot (você, no Telegram)
+1. Fale com **@BotFather** e mande `/newbot`. Escolha um nome e um username que termine em `bot`.
+2. Ele manda um **token**. É uma senha do bot: **não passe por mensagem**. Guarde num lugar seguro.
+
+### Passo B. Criar as chaves de IA (você, nos sites)
+1. **Anthropic:** console.anthropic.com → **API Keys** → criar chave (e colocar saldo).
+2. **OpenAI:** platform.openai.com → **API keys** → criar chave (e colocar saldo).
+
+### Passo C. Guardar os segredos num arquivo local (você)
+Na pasta do projeto, crie o arquivo `supabase/functions/.env.producao` (o git ignora arquivos que começam com `.env`) com **quatro linhas**:
+
+```
+TELEGRAM_BOT_TOKEN=o token do BotFather
+TELEGRAM_WEBHOOK_SECRET=uma sequência longa de letras e números inventada por você
+ANTHROPIC_API_KEY=a chave da Anthropic
+OPENAI_API_KEY=a chave da OpenAI
+```
+
+Para gerar o `TELEGRAM_WEBHOOK_SECRET`, no PowerShell: `-join ((48..57)+(97..122) | Get-Random -Count 40 | % {[char]$_})`
+
+### Passo D. Publicar o bot (você, no terminal, na pasta do projeto)
+```powershell
+npx supabase login
+npx supabase link --project-ref SEU_PROJECT_REF
+npx supabase secrets set --env-file supabase/functions/.env.producao
+npx supabase functions deploy telegram-bot --no-verify-jwt
+```
+
+Depois de publicado, **apague** o arquivo `.env.producao` do computador (ou guarde num gerenciador de senhas).
+
+### Passo E. Ligar o Telegram ao bot publicado (você, no PowerShell)
+Troque os dois textos em maiúsculas pelos seus valores (token do BotFather e o mesmo segredo do passo C):
+
+```powershell
+Invoke-RestMethod "https://api.telegram.org/botTOKEN_DO_BOTFATHER/setWebhook" -Method Post -Body @{ url = "https://SEU_PROJECT_REF.supabase.co/functions/v1/telegram-bot"; secret_token = "SEGREDO_DO_PASSO_C" }
+```
+
+A resposta deve conter `ok  True`.
+
+### Passo F. Conectar cada pessoa (no app)
+1. No app, vá em **Contas → Telegram → Conectar Telegram**. Aparece um código.
+2. Abra o seu bot no Telegram e envie `/start CODIGO`.
+3. **Cada pessoa conecta o próprio Telegram.** Seu marido faz o mesmo com o login dele, no celular dele. Quem não conectou não consegue usar o bot.
+4. Teste: mande `/saldo`, depois um áudio falando "gastei 45 de almoço".
+
+Segurança: o bot só obedece a quem conectou, e cada pessoa tem **as mesmas permissões** que tem no app (um Leitor não grava nada pelo bot). O bot nunca grava sem o botão de confirmar.
+
 ## Cópia de segurança
 No plano gratuito, as cópias automáticas são limitadas. Para guardar uma cópia de todos os dados da loja:
 

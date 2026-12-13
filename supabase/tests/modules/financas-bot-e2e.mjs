@@ -192,6 +192,35 @@ reset();
 await say(TG_OWNER, "me conta uma piada");
 check("assunto fora de finanças recebe resposta curta", (await lastText()).includes("só das suas finanças"));
 
+console.log("\nÁudio");
+const voice = async (tg, id, phrase, extra = {}) => {
+  await fetch(`${MOCK}/_audio`, { method: "POST", body: JSON.stringify({ id, text: phrase }) });
+  return webhook({ update_id: msgSeq, message: { message_id: msgSeq++, chat: { id: tg, type: "private" }, from: { id: tg }, voice: { file_id: id, duration: 6, file_size: 20000, ...extra } } });
+};
+reset();
+await voice(TG_OWNER, "aud1", "vendi iPhone 11 por 2500 no pix");
+const telegramTexts = (await mock()).filter((c) => c.api === "telegram" && c.method === "sendMessage").map((c) => c.text);
+check("o bot mostra o que entendeu do áudio", telegramTexts.some((t) => t.includes('Entendi: "vendi iPhone 11 por 2500 no pix"')), telegramTexts[0]);
+check("e pede confirmação como no texto (nada gravado ainda)", (await lastText()).includes("Preço: R$ 2.500,00") && /^ok:/.test((await lastCallbackData()) ?? "") && (await rows(await call(`/rest/v1/financas_sales?organization_id=eq.${orgId}&select=id`, { token: owner.token }))).length === 0);
+check("o áudio passou pela transcrição com a chave", (await mock()).some((c) => c.api === "openai" && c.hasKey && c.bytes > 0));
+await press(TG_OWNER, await lastCallbackData());
+check("confirmando, a venda por áudio é gravada com lucro R$ 700,00", (await rows(await call(`/rest/v1/financas_v_sales_profit?organization_id=eq.${orgId}&select=profit_cents`, { token: owner.token })))[0]?.profit_cents === 70000);
+reset();
+await voice(TG_STRANGER, "aud2", "vendi iPhone 11 por 100");
+check("quem não vinculou não gasta transcrição: recebe o passo a passo", (await lastText()).includes("Ainda não sei quem você é") && (await mock()).filter((c) => c.api === "openai" || c.method === "getFile").length === 0);
+reset();
+await voice(TG_OWNER, "aud3", "gastei 10 de teste", { duration: 300 });
+check("áudio longo é recusado sem transcrever", (await lastText()).includes("mais de 60 segundos") && (await mock()).filter((c) => c.api === "openai" || c.method === "getFile").length === 0);
+reset();
+await voice(TG_OWNER, "aud4", "gastei 10 de teste", { file_size: 5_000_000 });
+check("áudio de arquivo grande é recusado", (await lastText()).includes("grande demais") && (await mock()).filter((c) => c.api === "openai").length === 0);
+reset();
+await voice(TG_OWNER, "aud5", " ");
+check("áudio sem fala não vira registro", (await lastText()).includes("Não consegui ouvir nada") && (await lastCallbackData()) === undefined);
+reset();
+await voice(TG_OWNER, "aud6", "troquei meu iphone por um moto g");
+check("trocas por áudio também vão para o painel", (await lastText()).includes("Trocas de aparelho ficam no painel"));
+
 console.log("\nPermissões valem pelo Telegram também");
 reset();
 await say(TG_VIEWER, "/saldo");

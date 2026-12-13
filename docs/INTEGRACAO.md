@@ -102,10 +102,11 @@ extrato (OFX/CSV), Open Finance e lançamentos recorrentes.
 - **Permissões:** a função usa a chave de serviço só para chamar `financas_bot_call`, que assume a identidade da pessoa vinculada dentro da transação e usa as mesmas regras do painel (`has_permission`). Um Leitor continua sem gravar pelo Telegram, e quem sai da organização perde o acesso na hora. `financas_bot_call` e `financas_bot_link` só executam para o `service_role`.
 - **Confirmação:** nada é gravado sem o botão "Confirmar e gravar". Cada pedido vale 15 minutos e só pode ser confirmado uma vez, por quem o fez.
 - **O que o bot faz:** registra venda, compra de estoque, gasto e entrada; consulta saldo, resumo e estoque; desfaz o último registro feito por ele. Trocas, vendas parceladas e taxas ficam no painel.
-- **Segredos (só em ambiente, nunca no código):** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`. `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já existem dentro das Edge Functions. Localmente ficam em `supabase/functions/.env.local` (ignorado pelo git). `TELEGRAM_API_BASE` e `ANTHROPIC_API_BASE` só servem para apontar para os simuladores.
+- **Segredos (só em ambiente, nunca no código):** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` e `OPENAI_API_KEY` (áudio). `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já existem dentro das Edge Functions. Localmente ficam em `supabase/functions/.env.local` (ignorado pelo git). `TELEGRAM_API_BASE` e `ANTHROPIC_API_BASE` só servem para apontar para os simuladores.
 - **Teste local sem chaves reais:** `npm run bot:mocks`, `npm run bot:serve` e `npm run bot:test` (46 verificações). A lógica pura tem testes no vitest (`logic.test.ts`).
 - **Publicar (não feito):** exige projeto Supabase na nuvem, `supabase secrets set`, `supabase functions deploy telegram-bot` e `setWebhook` do Telegram com o segredo. Só com autorização escrita.
-- **Ficou de fora do bot:** áudio (exigiria Whisper e outra chave), trocas e vendas parceladas.
+- **Áudio:** mensagens de voz (até 60 segundos e 2 MB) são baixadas do Telegram e transcritas com o Whisper da OpenAI (`OPENAI_API_KEY`), e o texto segue o mesmo caminho da mensagem escrita, com confirmação. Só quem vinculou gasta transcrição, e há limite de 30 áudios por hora por pessoa.
+- **Ficou de fora do bot:** trocas e vendas parceladas.
 
 ## 11. Decisão de design: cor de destaque
 

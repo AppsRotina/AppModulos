@@ -75,3 +75,10 @@ export async function lastUndoable(telegramUserId: number): Promise<Pending | nu
 export async function logEvent(telegramUserId: number | null, kind: string, detail: string): Promise<void> {
   await fetch(`${URL_}/rest/v1/financas_bot_log`, { method: "POST", headers: headers(), body: JSON.stringify({ telegram_user_id: telegramUserId, kind, detail: detail.slice(0, 480) }) });
 }
+
+/** Quantos eventos daquele tipo a pessoa teve na última hora (para limitar o uso de áudio). */
+export async function countRecent(telegramUserId: number, kind: string, minutes = 60): Promise<number> {
+  const since = new Date(Date.now() - minutes * 60_000).toISOString();
+  const res = await fetch(`${URL_}/rest/v1/financas_bot_log?telegram_user_id=eq.${telegramUserId}&kind=eq.${kind}&created_at=gte.${encodeURIComponent(since)}&select=id`, { headers: headers() });
+  return res.ok ? ((await res.json()) as unknown[]).length : 0;
+}

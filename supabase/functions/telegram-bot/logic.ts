@@ -141,6 +141,8 @@ export const HELP = [
   "",
   "Antes de gravar, eu mostro um resumo e você confirma.",
   "",
+  "Você também pode mandar um áudio falando do mesmo jeito.",
+  "",
   "Comandos: /saldo, /hoje, /mes, /estoque, /desfazer, /desconectar.",
   "Trocas de aparelho e vendas parceladas ficam no painel.",
 ].join("\n");
@@ -183,4 +185,27 @@ export function summaryFor(op: string, a: Record<string, unknown>): string {
     return [entrada ? "Vou registrar esta entrada:" : "Vou registrar este gasto:", `• ${entrada ? "+" : "-"} ${formatCents(Number(a.amount_cents))}`, a.category ? `• Categoria: ${a.category}` : null, a.description ? `• ${a.description}` : null].filter(Boolean).join("\n");
   }
   return "Vou desfazer o último registro.";
+}
+
+// ---------------------------------------------------------------------------
+// Áudio
+// ---------------------------------------------------------------------------
+export const AUDIO_MAX_SECONDS = 60;
+export const AUDIO_MAX_BYTES = 2_000_000;
+/** Áudios por pessoa por hora: protege o seu bolso se alguém repetir sem parar. */
+export const AUDIO_MAX_PER_HOUR = 30;
+
+/** Mensagem de recusa para um áudio grande demais, ou null se pode seguir. */
+export function voiceProblem(v: { duration?: number; file_size?: number } | undefined): string | null {
+  if (!v) return "Não consegui abrir esse áudio. Mande de novo.";
+  if (typeof v.duration === "number" && v.duration > AUDIO_MAX_SECONDS) return `Esse áudio tem mais de ${AUDIO_MAX_SECONDS} segundos. Mande um registro por vez, de forma curta.`;
+  if (typeof v.file_size === "number" && v.file_size > AUDIO_MAX_BYTES) return "Esse áudio ficou grande demais. Mande de novo, mais curto.";
+  return null;
+}
+
+/** Texto transcrito vazio ou só ruído não vale a pena interpretar. */
+export function cleanTranscript(t: unknown): string | null {
+  if (typeof t !== "string") return null;
+  const s = t.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+  return s.length >= 3 ? s : null;
 }

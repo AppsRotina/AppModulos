@@ -2,11 +2,11 @@
 // - Só aceita chamadas com o segredo do webhook.
 // - Só age para quem vinculou o Telegram pelo painel, e sempre com as permissões dessa pessoa (feito no banco).
 // - Nada é gravado sem confirmação por botão.
-import { aiEnabled, interpret } from "./ai.ts";
+import { aiEnabled, audioEnabled, interpret, transcribe } from "./ai.ts";
 import * as db from "./db.ts";
-import { answerCallback, editText, send, type Button } from "./telegram.ts";
+import { answerCallback, downloadFile, editText, send, type Button } from "./telegram.ts";
 import {
-  HELP, NOT_LINKED, fmtEstoque, fmtResumo, fmtSaldo, formatCents, formatDateBr, normalizeIntent, parseCommand, periodRange,
+  AUDIO_MAX_BYTES, AUDIO_MAX_PER_HOUR, HELP, NOT_LINKED, cleanTranscript, voiceProblem, fmtEstoque, fmtResumo, fmtSaldo, formatCents, formatDateBr, normalizeIntent, parseCommand, periodRange,
   safeEqual, summaryFor, todayIso, type Intent,
 } from "./logic.ts";
 
@@ -15,7 +15,8 @@ const MSG_FORBIDDEN = "Você não tem permissão para isso. Peça a quem adminis
 const MSG_GENERIC = "Algo deu errado e nada foi salvo. Tente de novo em instantes. Se repetir, avise quem administra o app.";
 
 interface TgUser { id: number }
-interface TgMessage { message_id: number; chat: { id: number; type: string }; from?: TgUser; text?: string }
+interface TgVoice { file_id: string; duration?: number; file_size?: number }
+interface TgMessage { message_id: number; chat: { id: number; type: string }; from?: TgUser; text?: string; voice?: TgVoice; audio?: TgVoice }
 interface TgUpdate { message?: TgMessage; callback_query?: { id: string; from: TgUser; data?: string; message?: TgMessage } }
 
 function explain(r: db.BotResult): string {
@@ -55,6 +56,34 @@ async function handleUndo(chatId: number, tg: number, orgId: string): Promise<vo
   const id = kind === "venda" ? res?.sale_id : res?.transaction_id;
   if (!last || !id) return void (await send(chatId, "Não achei nenhum registro seu para desfazer."));
   await ask(chatId, tg, orgId, { op: "desfazer", args: { kind, id }, undo_of: last.id, summary: `Vou desfazer este registro:\n${last.payload.summary.split("\n").slice(1).join("\n")}` }, "/desfazer");
+}
+
+async function handleVoice(msg: TgMessage): Promise<void> {
+  const chatId = msg.chat.id;
+  const tg = msg.from?.id;
+  const voice = msg.voice ?? msg.audio;
+  if (!tg) return;
+  // só quem vinculou gasta transcrição
+  const link = await db.getLink(tg);
+  if (!link) return void (await send(chatId, NOT_LINKED));
+  if (!audioEnabled() || !aiEnabled()) return void (await send(chatId, "Ainda não consigo ouvir áudios. Escreva a mensagem ou use os comandos: /saldo, /hoje, /mes, /estoque."));
+  const problem = voiceProblem(voice);
+  if (problem || !voice) return void (await send(chatId, problem ?? "Não consegui abrir esse áudio."));
+  if ((await db.countRecent(tg, "transcribe")) >= AUDIO_MAX_PER_HOUR) return void (await send(chatId, "Você mandou muitos áudios nesta hora. Espere um pouco ou escreva a mensagem."));
+  await db.logEvent(tg, "transcribe", "áudio recebido");
+  let text: string | null = null;
+  try {
+    const bytes = await downloadFile(voice.file_id, AUDIO_MAX_BYTES);
+    if (!bytes) return void (await send(chatId, "Não consegui baixar esse áudio. Mande de novo."));
+    text = cleanTranscript(await transcribe(bytes));
+  } catch (e) {
+    console.error("transcrição falhou:", (e as Error).message);
+    await db.logEvent(tg, "transcribe_error", (e as Error).message);
+    return void (await send(chatId, "Não consegui entender o áudio agora. Tente de novo ou escreva a mensagem."));
+  }
+  if (!text) return void (await send(chatId, "Não consegui ouvir nada nesse áudio. Fale mais perto e mande de novo."));
+  await send(chatId, `Entendi: "${text}"`);
+  await handleText({ ...msg, voice: undefined, audio: undefined, text });
 }
 
 async function handleText(msg: TgMessage): Promise<void> {
@@ -202,6 +231,7 @@ Deno.serve(async (req) => {
   }
   try {
     if (update.callback_query) await handleCallback(update.callback_query);
+    else if (update.message?.chat.type === "private" && (update.message.voice || update.message.audio)) await handleVoice(update.message);
     else if (update.message?.text && update.message.chat.type === "private") await handleText(update.message);
   } catch (e) {
     console.error("erro no bot:", (e as Error).message);

@@ -24,3 +24,16 @@ export function editText(chatId: number, messageId: number, text: string): Promi
 export function answerCallback(id: string, text?: string): Promise<void> {
   return call("answerCallbackQuery", { callback_query_id: id, ...(text ? { text } : {}) });
 }
+
+/** Baixa o arquivo (áudio) do Telegram. Devolve null se não achar ou passar do limite de tamanho. */
+export async function downloadFile(fileId: string, maxBytes: number): Promise<Uint8Array | null> {
+  const info = await fetch(`${BASE}/bot${TOKEN}/getFile`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file_id: fileId }) });
+  if (!info.ok) return null;
+  const meta = await info.json();
+  const path: unknown = meta?.result?.file_path;
+  if (typeof path !== "string" || path.includes("..")) return null;
+  const res = await fetch(`${BASE}/file/bot${TOKEN}/${path}`);
+  if (!res.ok) return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  return bytes.length > 0 && bytes.length <= maxBytes ? bytes : null;
+}

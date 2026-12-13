@@ -105,3 +105,22 @@ describe("textos", () => {
     for (const s of [mod.HELP, mod.NOT_LINKED, summaryFor("compra", { name: "x", cost_cents: 1, pay: true }), summaryFor("desfazer", {})]) expect(s).not.toMatch(/[—–]/);
   });
 });
+
+import { AUDIO_MAX_BYTES, AUDIO_MAX_SECONDS, cleanTranscript, voiceProblem } from "./logic";
+
+describe("áudio", () => {
+  it("recusa áudio longo, grande ou ausente, aceita um normal", () => {
+    expect(voiceProblem({ duration: 8, file_size: 40_000 })).toBeNull();
+    expect(voiceProblem({ duration: AUDIO_MAX_SECONDS })).toBeNull();
+    expect(voiceProblem({ duration: AUDIO_MAX_SECONDS + 1 })).toMatch(/segundos/);
+    expect(voiceProblem({ file_size: AUDIO_MAX_BYTES + 1 })).toMatch(/grande demais/);
+    expect(voiceProblem(undefined)).toMatch(/Não consegui/);
+  });
+  it("limpa o texto transcrito e descarta o vazio", () => {
+    expect(cleanTranscript("  vendi   um iPhone\n por 2500 ")).toBe("vendi um iPhone por 2500");
+    expect(cleanTranscript("")).toBeNull();
+    expect(cleanTranscript("ah")).toBeNull();
+    expect(cleanTranscript(null)).toBeNull();
+    expect(cleanTranscript("x".repeat(900))?.length).toBe(500);
+  });
+});

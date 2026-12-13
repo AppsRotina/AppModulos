@@ -5,6 +5,7 @@
 import http from "node:http";
 
 const calls = [];
+const audios = new Map(); // id do arquivo -> frase "falada"
 const PORT = Number(process.env.MOCK_PORT ?? 55390);
 
 function interpret(text) {
@@ -31,6 +32,16 @@ const server = http.createServer((req, res) => {
     const json = (o, s = 200) => { res.writeHead(s, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
     if (req.method === "GET" && req.url === "/_calls") return json(calls);
     if (req.method === "POST" && req.url === "/_reset") { calls.length = 0; return json({ ok: true }); }
+    if (req.method === "POST" && req.url === "/_audio") { const a = JSON.parse(body); audios.set(a.id, a.text); return json({ ok: true }); }
+    // download do arquivo de áudio: devolve a frase como se fossem os bytes do áudio
+    const f = /^\/file\/bot[^/]+\/voice\/([\w-]+)\.oga$/.exec(req.url);
+    if (req.method === "GET" && f) { calls.push({ api: "telegram", method: "downloadFile", id: f[1] }); res.writeHead(200, { "content-type": "audio/ogg" }); return res.end(Buffer.from(audios.get(f[1]) ?? "", "utf8")); }
+    // transcrição: lê o arquivo enviado (aqui, a própria frase) e devolve como texto
+    if (req.method === "POST" && req.url.startsWith("/v1/audio/transcriptions")) {
+      const part = /name="file"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/.exec(body);
+      calls.push({ api: "openai", hasKey: Boolean(req.headers.authorization), bytes: part?.[1]?.length ?? 0 });
+      return json({ text: part?.[1] ?? "" });
+    }
     if (req.url.startsWith("/v1/messages")) {
       const b = JSON.parse(body || "{}");
       const text = b.messages?.[0]?.content ?? "";
@@ -38,7 +49,12 @@ const server = http.createServer((req, res) => {
       return json({ content: [{ type: "tool_use", name: "interpretar", input: interpret(String(text)) }] });
     }
     const m = /^\/bot[^/]+\/(\w+)$/.exec(req.url);
-    if (m) { calls.push({ api: "telegram", method: m[1], ...JSON.parse(body || "{}") }); return json({ ok: true, result: {} }); }
+    if (m) {
+      const payload = JSON.parse(body || "{}");
+      calls.push({ api: "telegram", method: m[1], ...payload });
+      if (m[1] === "getFile") return json({ ok: true, result: { file_path: `voice/${payload.file_id}.oga` } });
+      return json({ ok: true, result: {} });
+    }
     json({ ok: false }, 404);
   });
 });

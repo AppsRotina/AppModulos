@@ -47,3 +47,21 @@ export async function interpret(text: string, today: string, categories: { name:
   const block = (body.content ?? []).find((b: { type: string }) => b.type === "tool_use");
   return block?.input ?? { intent: "outro" };
 }
+
+// ---------------------------------------------------------------------------
+// Áudio para texto (OpenAI Whisper). A chave fica só no ambiente da função.
+// ---------------------------------------------------------------------------
+const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const OPENAI_BASE = Deno.env.get("OPENAI_API_BASE") ?? "https://api.openai.com";
+export const audioEnabled = () => OPENAI_KEY !== "";
+
+export async function transcribe(audio: Uint8Array): Promise<string> {
+  const form = new FormData();
+  form.append("file", new Blob([audio as unknown as BlobPart], { type: "audio/ogg" }), "audio.ogg");
+  form.append("model", "whisper-1");
+  form.append("language", "pt");
+  form.append("prompt", "Vendas, compras e gastos de uma loja de aparelhos: iPhone, Galaxy, pix, débito, crédito, reais.");
+  const res = await fetch(`${OPENAI_BASE}/v1/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${OPENAI_KEY}` }, body: form });
+  if (!res.ok) throw new Error(`transcrição respondeu ${res.status}`);
+  return String((await res.json()).text ?? "");
+}
