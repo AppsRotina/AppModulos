@@ -16,11 +16,11 @@ type CashKind = 'none' | 'client' | 'you';
  * referência de cada recebido. O lucro aparece quando eles forem vendidos.
  */
 export function TrocaForm({ org, stock, accounts, defaultAccount, initialOutId, onDone, onCancel }: {
-  org: string; stock: StockItem[]; accounts: Account[]; defaultAccount: string; initialOutId: string;
+  org: string; stock: StockItem[]; accounts: Account[]; defaultAccount: string; initialOutId?: string;
   onDone: () => void; onCancel: () => void;
 }) {
   const available = stock.filter((i) => i.status === 'em_estoque');
-  const [outIds, setOutIds] = useState<string[]>([initialOutId]);
+  const [outIds, setOutIds] = useState<string[]>(initialOutId ? [initialOutId] : []);
   const [ins, setIns] = useState<InRow[]>([{ key: 1, name: '', value: '', identifier: '' }]);
   const [cashKind, setCashKind] = useState<CashKind>('none');
   const [cash, setCash] = useState('');

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Pencil, Plus, ShoppingCart, Tag, Trash2 } from 'lucide-react';
 import { api, useLoad, type FeeRule, type ProductSummary, type StockItem } from '../api';
 import { daysBetween, formatDateBr, isValidIsoDate, todayIso } from '../dates';
 import { addMonthsIso, lowStock, PAYMENT_METHODS, parseQuantity, profitOf, splitInstallments, stalledProducts } from '../financasRules';
@@ -13,8 +13,8 @@ type Panel =
   | { kind: 'buy' }
   | { kind: 'product'; edit: ProductSummary }
   | { kind: 'editItem'; item: StockItem }
-  | { kind: 'sell'; item: StockItem }
-  | { kind: 'trade'; item: StockItem }
+  | { kind: 'sell'; item?: StockItem }
+  | { kind: 'trade'; item?: StockItem }
   | null;
 
 const centsToInput = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
@@ -47,7 +47,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [edErr, setEdErr] = useState<Record<string, string>>({});
   // formulário de venda
   const [sell, setSell] = useState({
-    price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1',
+    productId: '', qty: '1', qtyOther: '', price: '', date: todayIso(), customer: '', method: 'pix', account: '', installments: '1',
     term: false, entry: '', termCount: '1', firstDue: addMonthsIso(todayIso(), 1),
   });
   const [sellErr, setSellErr] = useState<Record<string, string>>({});
@@ -66,6 +66,9 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const reloadAll = () => { stock.reload(); products.reload(); bump(); };
   const flash = (msg: string) => { setPanel(null); setDone(msg); reloadAll(); };
 
+  // produtos variam a cada compra: some o que já acabou (a menos que peça ou busque) e os mais recentes vêm primeiro
+  const lastBuy = new Map<string, string>();
+  for (const i of allItems) if (i.product_id && (lastBuy.get(i.product_id) ?? '') < i.acquired_on) lastBuy.set(i.product_id, i.acquired_on);
   const openBuy = (productId = '') => {
     setDone(null); setFormError(null); setBuyErr({});
     setBuy({ productId, product: '', box: productId === '' && prodList.length === 0, boxName: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: defaultAccount });
@@ -81,15 +84,16 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     setEd({ identifier: item.identifier ?? '', cost: centsToInput(item.cost_cents), asking: item.asking_price_cents != null ? centsToInput(item.asking_price_cents) : '', from: item.acquired_from ?? '' });
     setPanel({ kind: 'editItem', item });
   };
-  const openSell = (item: StockItem) => {
+  const openSell = (item?: StockItem) => {
     setDone(null); setFormError(null); setSellErr({});
     setSell({
-      price: item.asking_price_cents !== null ? centsToInput(item.asking_price_cents) : '', date: todayIso(), customer: '',
+      productId: item?.product_id ?? '', qty: '1', qtyOther: '',
+      price: item && item.asking_price_cents !== null ? centsToInput(item.asking_price_cents) : '', date: todayIso(), customer: '',
       method: 'pix', account: defaultAccount, installments: '1', term: false, entry: '', termCount: '1', firstDue: addMonthsIso(todayIso(), 1),
     });
     setPanel({ kind: 'sell', item });
   };
-  const openTrade = (item: StockItem) => { setDone(null); setFormError(null); setPanel({ kind: 'trade', item }); };
+  const openTrade = (item?: StockItem) => { setDone(null); setFormError(null); setPanel({ kind: 'trade', item }); };
 
   const chosen = prodList.find((x) => x.product_id === buy.productId);
   const matchProduct = chosen ?? prodList.find((x) => norm(x.name) === norm(buy.product));
@@ -179,12 +183,28 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     flash(T.produtos.itemSaved);
   };
 
+  // venda: uma unidade escolhida na lista, ou N unidades de um produto (as mais antigas primeiro)
+  const sellProduct = prodList.find((x) => x.product_id === sell.productId);
+  const sellable = panel?.kind === 'sell' && !panel.item
+    ? allItems.filter((i) => i.product_id === sell.productId && i.status === 'em_estoque').sort((a, b) => a.acquired_on.localeCompare(b.acquired_on) || a.id.localeCompare(b.id))
+    : [];
+  const sellQty = panel?.kind === 'sell' && panel.item ? 1 : sell.qty === 'mais' ? parseQuantity(sell.qtyOther) : Number(sell.qty);
+  const unitsToSell: StockItem[] = panel?.kind === 'sell' && panel.item ? [panel.item] : sellQty === null ? [] : sellable.slice(0, sellQty);
+  const sellProducts = [...prodList].filter((x) => x.in_stock > 0)
+    .sort((a, b) => (lastBuy.get(b.product_id) ?? '').localeCompare(lastBuy.get(a.product_id) ?? '') || a.name.localeCompare(b.name, 'pt-BR'));
+
   const submitSell = async (e: FormEvent) => {
     e.preventDefault();
     if (panel?.kind !== 'sell') return;
     const errs: Record<string, string> = {};
     const price = parseMoneyToCents(sell.price);
     if (price === null) errs.price = T.errors.price;
+    if (!panel.item) {
+      if (!sellProduct) errs.product = T.produtos.sellPick;
+      else if (sellQty === null) errs.qty = T.produtos.quantityErr;
+      else if (sellQty > sellable.length) errs.qty = `${T.produtos.onlyHave} ${sellable.length}.`;
+      if (sell.term && sellQty !== null && sellQty > 1) errs.entry = T.produtos.termOneOnly;
+    }
     if (!isValidIsoDate(sell.date)) errs.date = T.errors.date;
     const entry = sell.term ? (sell.entry.trim() === '' ? 0 : parseMoneyToCents(sell.entry)) : null;
     if (sell.term) {
@@ -192,19 +212,28 @@ export function Estoque({ org, can, version, bump }: PageProps) {
       if (!isValidIsoDate(sell.firstDue)) errs.firstDue = T.errors.date;
     }
     setSellErr(errs);
-    if (Object.keys(errs).length > 0 || price === null) return;
+    if (Object.keys(errs).length > 0 || price === null || unitsToSell.length === 0) return;
     setSaving(true); setFormError(null);
-    const res = await api.registerSale({
-      _organization_id: org, _stock_item_id: panel.item.id, _price_cents: price, _sold_on: sell.date,
-      _customer: sell.customer.trim() || null, _account_id: sell.account || null, _payment_method: sell.method,
-      _installments: sell.method === 'credito' ? Number(sell.installments) : 1,
-      _entry_cents: sell.term ? entry : null,
-      _term_installments: sell.term ? Number(sell.termCount) : 0,
-      _first_due_on: sell.term ? sell.firstDue : null,
-    });
+    let sold = 0;
+    for (const unit of unitsToSell) {
+      const res = await api.registerSale({
+        _organization_id: org, _stock_item_id: unit.id, _price_cents: price, _sold_on: sell.date,
+        _customer: sell.customer.trim() || null, _account_id: sell.account || null, _payment_method: sell.method,
+        _installments: sell.method === 'credito' ? Number(sell.installments) : 1,
+        _entry_cents: sell.term ? entry : null,
+        _term_installments: sell.term ? Number(sell.termCount) : 0,
+        _first_due_on: sell.term ? sell.firstDue : null,
+      });
+      if (res.error !== null) {
+        setSaving(false);
+        setFormError(sold > 0 ? `${sold} de ${unitsToSell.length} ${T.produtos.partialSold} ${res.error}` : res.error);
+        if (sold > 0) reloadAll();
+        return;
+      }
+      sold += 1;
+    }
     setSaving(false);
-    if (res.error !== null) { setFormError(res.error); return; }
-    flash(T.estoque.sellSaved);
+    flash(unitsToSell.length > 1 ? `${unitsToSell.length} ${T.produtos.manySold}` : T.estoque.sellSaved);
   };
 
   const doDelete = async () => {
@@ -237,9 +266,6 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     return [...m.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
   })();
 
-  // produtos variam a cada compra: some o que já acabou (a menos que peça ou busque) e os mais recentes vêm primeiro
-  const lastBuy = new Map<string, string>();
-  for (const i of allItems) if (i.product_id && (lastBuy.get(i.product_id) ?? '') < i.acquired_on) lastBuy.set(i.product_id, i.acquired_on);
   const query = norm(q);
   const shownProducts = prodList
     .filter((p) => (query ? norm(p.name).includes(query) : showSold || p.in_stock > 0))
@@ -281,10 +307,14 @@ export function Estoque({ org, can, version, bump }: PageProps) {
 
   return (
     <div className="fin-stack">
-      <div className="fin-between">
-        <h2>{T.estoque.title}</h2>
-        {can('financas.stock.create') && !panel ? <Botao icon={Plus} onClick={() => openBuy()}>{T.produtos.buyTitle}</Botao> : null}
-      </div>
+      <h2>{T.estoque.title}</h2>
+      {!panel ? (
+        <div className="fin-row">
+          {can('financas.stock.create') ? <Botao icon={Plus} onClick={() => openBuy()}>{T.produtos.buyTitle}</Botao> : null}
+          {can('financas.sale.create') ? <Botao icon={Tag} onClick={() => openSell()}>{T.produtos.sellGeneral}</Botao> : null}
+          {can('financas.sale.create') && can('financas.stock.create') ? <Botao icon={ArrowLeftRight} onClick={() => openTrade()}>{T.produtos.tradeGeneral}</Botao> : null}
+        </div>
+      ) : null}
       {done ? <Sucesso>{done}</Sucesso> : null}
       {formError && !panel ? <Estado kind="erro">{formError}</Estado> : null}
 
@@ -411,9 +441,39 @@ export function Estoque({ org, can, version, bump }: PageProps) {
       {panel?.kind === 'sell' ? (
         <Card>
           <form className="fin-stack" onSubmit={submitSell} noValidate>
-            <h2>{T.estoque.sellTitle}: {panel.item.name}</h2>
+            <h2>{panel.item ? `${T.estoque.sellTitle}: ${panel.item.name}` : T.produtos.sellGeneral}</h2>
+            {!panel.item ? (
+              sellProducts.length === 0 ? <Estado kind="vazio" title={T.produtos.noStockToSell}>{T.produtos.noStockToSellBody}</Estado> : (
+                <>
+                  <Campo label={T.produtos.sellProduct} error={sellErr.product}>
+                    {(p) => (
+                      <select {...p} value={sell.productId} onChange={(e) => {
+                        const prod = prodList.find((x) => x.product_id === e.target.value);
+                        const first = allItems.find((i) => i.product_id === e.target.value && i.status === 'em_estoque' && i.asking_price_cents !== null);
+                        const ask = prod?.asking_price_cents ?? first?.asking_price_cents ?? null;
+                        setSell({ ...sell, productId: e.target.value, qty: '1', qtyOther: '', price: ask !== null ? centsToInput(ask) : sell.price });
+                      }}>
+                        <option value="">{T.produtos.sellPick}</option>
+                        {sellProducts.map((x) => <option key={x.product_id} value={x.product_id}>{x.name} ({x.in_stock} {T.produtos.inStockLabel})</option>)}
+                      </select>
+                    )}
+                  </Campo>
+                  {sellProduct ? (
+                    <Campo label={T.produtos.quantity} hint={sellable.length > 1 ? T.produtos.sellOldest : undefined} error={sellErr.qty}>
+                      {(p) => (
+                        <select {...p} value={sell.qty} onChange={(e) => setSell({ ...sell, qty: e.target.value })}>
+                          {Array.from({ length: Math.min(10, sellable.length) }, (_, i) => i + 1).map((n) => <option key={n} value={String(n)}>{n}</option>)}
+                          {sellable.length > 10 ? <option value="mais">{T.produtos.qtyMore}</option> : null}
+                        </select>
+                      )}
+                    </Campo>
+                  ) : null}
+                  {sell.qty === 'mais' ? <Campo label={T.produtos.qtyOther} error={sellErr.qty}>{(p) => <input {...p} inputMode="numeric" autoComplete="off" value={sell.qtyOther} onChange={(e) => setSell({ ...sell, qtyOther: e.target.value })} />}</Campo> : null}
+                </>
+              )
+            ) : null}
             <div className="fin-grid2">
-              <Campo label={T.estoque.price} error={sellErr.price}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={sell.price} onChange={(e) => setSell({ ...sell, price: e.target.value })} />}</Campo>
+              <Campo label={unitsToSell.length > 1 ? T.produtos.priceEach : T.estoque.price} error={sellErr.price}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={sell.price} onChange={(e) => setSell({ ...sell, price: e.target.value })} />}</Campo>
               <Campo label={T.estoque.soldOn} error={sellErr.date}>{(p) => <input {...p} type="date" value={sell.date} onChange={(e) => setSell({ ...sell, date: e.target.value })} />}</Campo>
               <Campo label={T.estoque.method}>
                 {(p) => (
@@ -460,8 +520,16 @@ export function Estoque({ org, can, version, bump }: PageProps) {
             ) : null}
             {sellPrice !== null ? (() => {
               const fee = feeRule && paidNow !== null ? feeCents(paidNow, feeRule.rate_bp) : 0;
-              const { profitCents, loss } = profitOf(sellPrice - fee, panel.item.cost_cents);
-              return <p aria-live="polite"><strong>{loss ? T.vendas.loss : T.estoque.profitPreview}: </strong>{formatSignedCents(loss ? 'saida' : 'entrada', Math.abs(profitCents))}</p>;
+              const n = unitsToSell.length;
+              if (n === 0) return null;
+              const costSum = unitsToSell.reduce((s, u) => s + u.cost_cents, 0);
+              const { profitCents, loss } = profitOf((sellPrice - fee) * n, costSum);
+              return (
+                <>
+                  {n > 1 ? <p aria-live="polite"><strong>{T.produtos.sellTotal}: </strong>{n} × {formatCents(sellPrice)} = {formatCents(sellPrice * n)}</p> : null}
+                  <p aria-live="polite"><strong>{loss ? T.vendas.loss : T.estoque.profitPreview}: </strong>{formatSignedCents(loss ? 'saida' : 'entrada', Math.abs(profitCents))}</p>
+                </>
+              );
             })() : null}
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
             <Botao variant="principal" type="submit" disabled={saving}>{T.estoque.sellSave}</Botao>
@@ -472,7 +540,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
 
       {panel?.kind === 'trade' ? (
         <TrocaForm
-          org={org} stock={allItems} accounts={accounts.data ?? []} defaultAccount={defaultAccount} initialOutId={panel.item.id}
+          org={org} stock={allItems} accounts={accounts.data ?? []} defaultAccount={defaultAccount} initialOutId={panel.item?.id}
           onDone={() => flash(T.troca.saved)}
           onCancel={() => setPanel(null)}
         />
