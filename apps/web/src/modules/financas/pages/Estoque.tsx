@@ -5,7 +5,7 @@ import { daysBetween, formatDateBr, isValidIsoDate, todayIso } from '../dates';
 import { addMonthsIso, lowStock, PAYMENT_METHODS, parseQuantity, profitOf, splitInstallments, stalledProducts } from '../financasRules';
 import { feeCents, formatBasisPoints, formatCents, formatSignedCents, parseMoneyToCents } from '../money';
 import { T } from '../texts';
-import { Botao, Campo, Card, Estado, Sucesso, Valor } from '../ui';
+import { Botao, Campo, Card, Estado, Icon, Sucesso, Valor } from '../ui';
 import { TrocaForm } from './TrocaForm';
 import type { PageProps } from './types';
 
@@ -37,7 +37,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<ProductSummary | null>(null);
 
   // formulário de compra (várias unidades de uma vez)
-  const [buy, setBuy] = useState({ productId: '', product: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
+  const [buy, setBuy] = useState({ productId: '', product: '', box: false, boxName: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
   const [buyErr, setBuyErr] = useState<Record<string, string>>({});
   // formulário de produto
   const [prod, setProd] = useState({ name: '', min: '', asking: '' });
@@ -68,7 +68,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
 
   const openBuy = (productId = '') => {
     setDone(null); setFormError(null); setBuyErr({});
-    setBuy({ productId, product: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: defaultAccount });
+    setBuy({ productId, product: '', box: productId === '' && prodList.length === 0, boxName: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: defaultAccount });
     setPanel({ kind: 'buy' });
   };
   const openProduct = (edit: ProductSummary) => {
@@ -96,11 +96,21 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const qty = buy.qty === 'mais' ? parseQuantity(buy.qtyOther) : Number(buy.qty);
   const buyCost = buy.cost.trim() === '' ? 0 : parseMoneyToCents(buy.cost);
 
+  const confirmNewProduct = () => {
+    const name = buy.boxName.trim();
+    if (name.length < 1 || name.length > 120) { setBuyErr({ ...buyErr, box: T.errors.itemName }); return; }
+    const same = prodList.find((x) => norm(x.name) === norm(name));
+    setBuyErr({ ...buyErr, box: '', product: '' });
+    // nome que já existe: escolhe o produto que já tem, em vez de duplicar
+    setBuy(same ? { ...buy, productId: same.product_id, product: '', box: false, boxName: '' } : { ...buy, productId: '', product: name, box: false, boxName: '' });
+  };
+
   const submitBuy = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     const name = (chosen ? chosen.name : buy.product).trim();
-    if (name.length < 1 || name.length > 120) errs.product = T.errors.itemName;
+    if (name.length < 1) errs.product = T.produtos.pickProduct;
+    else if (name.length > 120) errs.product = T.errors.itemName;
     if (qty === null) errs.qty = T.produtos.quantityErr;
     if (buyCost === null) errs.cost = T.errors.amount;
     const asking = buy.asking.trim() === '' ? (matchProduct?.asking_price_cents ?? null) : parseMoneyToCents(buy.asking);
@@ -282,20 +292,34 @@ export function Estoque({ org, can, version, bump }: PageProps) {
         <Card>
           <form className="fin-stack" onSubmit={submitBuy} noValidate>
             <h2>{T.produtos.buyTitle}</h2>
-            <Campo label={T.produtos.buyProduct} hint={T.produtos.buyProductHint}>
+            <Campo label={T.produtos.buyProduct} hint={buy.box ? undefined : T.produtos.buyProductHint} error={buyErr.product}>
               {(p) => (
-                <select {...p} value={buy.productId} onChange={(e) => setBuy({ ...buy, productId: e.target.value })}>
-                  <option value="">{T.produtos.newOption}</option>
-                  {buyOptions.map((x) => <option key={x.product_id} value={x.product_id}>{x.name} ({x.in_stock} {T.produtos.inStockLabel})</option>)}
-                </select>
+                <div className="fin-prodpick">
+                  <select {...p} value={buy.productId || (buy.product ? '__novo__' : '')} onChange={(e) => {
+                    const v = e.target.value;
+                    setBuy(v === '__novo__' ? { ...buy, productId: '' } : { ...buy, productId: v, product: '' });
+                  }}>
+                    <option value="">{T.produtos.pickOption}</option>
+                    {buy.product ? <option value="__novo__">{buy.product} ({T.produtos.newTag})</option> : null}
+                    {buyOptions.map((x) => <option key={x.product_id} value={x.product_id}>{x.name} ({x.in_stock} {T.produtos.inStockLabel})</option>)}
+                  </select>
+                  <button type="button" className="fin-iconbtn" aria-label={T.produtos.addProduct} aria-expanded={buy.box}
+                    onClick={() => setBuy({ ...buy, box: !buy.box, boxName: buy.product })}><Icon icon={Plus} /></button>
+                </div>
               )}
             </Campo>
-            {buy.productId === '' ? (
-              <Campo label={T.produtos.productName} hint={T.produtos.productNameHint} error={buyErr.product}>
-                {(p) => <input {...p} maxLength={120} autoComplete="off" value={buy.product} onChange={(e) => setBuy({ ...buy, product: e.target.value })} />}
-              </Campo>
+            {buy.box ? (
+              <div className="fin-subcard">
+                <Campo label={T.produtos.productName} hint={T.produtos.productNameHint} error={buyErr.box}>
+                  {(p) => <input {...p} maxLength={120} autoComplete="off" autoFocus value={buy.boxName} onChange={(e) => setBuy({ ...buy, boxName: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmNewProduct(); } }} />}
+                </Campo>
+                <div className="fin-row">
+                  <Botao onClick={confirmNewProduct}>{T.produtos.addProductConfirm}</Botao>
+                  <Botao onClick={() => setBuy({ ...buy, box: false, boxName: '' })}>{T.produtos.closeBox}</Botao>
+                </div>
+              </div>
             ) : null}
-            {buy.productId === '' && matchProduct ? <p className="fin-legenda">{T.produtos.sameName}</p> : null}
             <div className="fin-grid2">
               <Campo label={T.produtos.quantity} hint={T.produtos.quantityHint}>
                 {(p) => (
