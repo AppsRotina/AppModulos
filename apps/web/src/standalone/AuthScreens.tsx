@@ -67,16 +67,18 @@ function SignUp({ onView, note }: { onView: (v: AuthView) => void; note?: string
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aceito, setAceito] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
+    if (!aceito) next.termos = 'Para criar a conta, aceite os termos de uso e a política de privacidade.';
     if (name.trim().length < 2) next.name = 'Digite seu nome.';
     const eb = emailProblem(email); if (eb) next.email = eb;
     const pb = passwordProblem(password); if (pb) next.password = pb;
     setErrors(next); setFormError(null);
     if (Object.keys(next).length > 0) return;
     setBusy(true);
-    const r = await signUp(email, password, name);
+    const r = await signUp(email, password, name, new Date().toISOString());
     setBusy(false);
     if (r.error) return setFormError(authErrorMessage(r.error));
     if (r.needsConfirmation) setSentTo(email.trim());
@@ -96,6 +98,8 @@ function SignUp({ onView, note }: { onView: (v: AuthView) => void; note?: string
         <Campo label="Seu nome" error={errors.name}>{(p) => <input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Campo>
         <Campo label="E-mail" error={errors.email}>{(p) => <input {...p} type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Campo>
         <Campo label="Senha" hint="Pelo menos 8 caracteres, com letras e números." error={errors.password}>{(p) => <input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}</Campo>
+        <label className="fin-check"><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">política de privacidade</a>.</span></label>
+        {errors.termos ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{errors.termos}</p> : null}
         {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
         <Botao variant="principal" type="submit" disabled={busy}>Criar minha conta e organizar minhas finanças</Botao>
         <Botao onClick={() => onView('entrar')}>Já tenho conta</Botao>

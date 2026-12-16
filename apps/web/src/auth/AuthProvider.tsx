@@ -13,11 +13,14 @@ interface AuthState {
   recovery: boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   /** Devolve { error } ou { needsConfirmation: true } quando o projeto exige confirmar o e-mail. */
-  signUp: (email: string, password: string, name: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+  signUp: (email: string, password: string, name: string, termosAceitosEm?: string) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<string | null>;
   updatePassword: (password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 }
+
+// versão dos termos aceitos no cadastro (ver standalone/LegalPage.tsx)
+const TERMOS_VERSAO = '2026-12-16-rascunho';
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -52,10 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       return error ? error.message : null;
     },
-    signUp: async (email, password, name) => {
+    signUp: async (email, password, name, termosAceitosEm) => {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(), password,
-        options: { data: { full_name: name.trim() }, emailRedirectTo: window.location.origin },
+        options: { data: { full_name: name.trim(), ...(termosAceitosEm ? { termos_aceitos_em: termosAceitosEm, termos_versao: TERMOS_VERSAO } : {}) }, emailRedirectTo: window.location.origin },
       });
       return { error: error ? error.message : null, needsConfirmation: !error && !data.session };
     },

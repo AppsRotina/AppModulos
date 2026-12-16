@@ -20,6 +20,7 @@ import { MODULE_MANIFESTS, resolveModules } from '../modules/registry';
 import { Botao, Estado } from '../modules/financas/ui';
 import { AuthScreens, Frame, NewPassword } from './AuthScreens';
 import { InvitePage, readPendingInvite, savePendingInvite } from './InvitePage';
+import { PrivacidadePage, TermosPage } from './LegalPage';
 import { Onboarding } from './Onboarding';
 import { configLooksValid, readInviteToken } from './inviteToken';
 
@@ -83,6 +84,9 @@ function StandaloneInner() {
 
   if (loading) return <Splash />;
   if (recovery) return <NewPassword />;
+  // termos e privacidade ficam acessíveis com ou sem login
+  if (location.pathname === '/termos') return <TermosPage />;
+  if (location.pathname === '/privacidade') return <PrivacidadePage />;
 
   const invitePath = location.pathname === '/convite';
   if (!user) {
