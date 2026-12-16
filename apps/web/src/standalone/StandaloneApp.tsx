@@ -21,6 +21,7 @@ import { Botao, Estado } from '../modules/financas/ui';
 import { AuthScreens, Frame, NewPassword } from './AuthScreens';
 import { InvitePage, readPendingInvite, savePendingInvite } from './InvitePage';
 import { PrivacidadePage, TermosPage } from './LegalPage';
+import { MeusDadosPage } from './MeusDados';
 import { Onboarding } from './Onboarding';
 import { configLooksValid, readInviteToken } from './inviteToken';
 
@@ -87,6 +88,7 @@ function StandaloneInner() {
   // termos e privacidade ficam acessíveis com ou sem login
   if (location.pathname === '/termos') return <TermosPage />;
   if (location.pathname === '/privacidade') return <PrivacidadePage />;
+  if (location.pathname === '/meus-dados') return <MeusDadosPage />;
 
   const invitePath = location.pathname === '/convite';
   if (!user) {
