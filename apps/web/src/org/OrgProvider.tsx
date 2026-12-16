@@ -30,6 +30,8 @@ interface OrgState {
   /** Reconsulta permissões e módulos (depois de ligar o módulo). */
   refreshAccess: () => void;
   can: (permission: string) => boolean;
+  /** false quando a loja está só para consulta (assinatura vencida). */
+  writable: boolean;
 }
 
 const OrgContext = createContext<OrgState | null>(null);
@@ -41,6 +43,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
   const [modules, setModules] = useState<Set<string>>(new Set());
   const [readyFor, setReadyFor] = useState<string | null>(null);
+  const [writable, setWritable] = useState(true);
   const [listLoaded, setListLoaded] = useState(false);
   const [listVersion, setListVersion] = useState(0);
   const [accessVersion, setAccessVersion] = useState(0);
@@ -110,10 +113,31 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     if (selectOrgId) { localStorage.setItem(STORAGE_KEY, selectOrgId); forced.current = selectOrgId; }
     setListVersion((v) => v + 1);
   }, []);
+  useEffect(() => {
+    if (!activeOrgId || !user) {
+      setWritable(true);
+      return;
+    }
+    let cancelled = false;
+    supabase.rpc('financas_escrita_liberada', { _organization_id: activeOrgId }).then(({ data, error }) => {
+      if (cancelled) return;
+      // na dúvida deixa escrever: o banco continua sendo a barreira real
+      setWritable(error ? true : data !== false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOrgId, user?.id, accessVersion]);
+
   const refreshAccess = useCallback(() => { setReadyFor(null); setAccessVersion((v) => v + 1); }, []);
 
   // mesma função enquanto as permissões não mudam: quem depende de `can` não refaz o trabalho à toa
-  const can = useCallback((permission: string) => permissions.has(permission), [permissions]);
+  const can = useCallback((permission: string) => {
+    if (!permissions.has(permission)) return false;
+    // loja só para consulta: nenhuma escrita no financeiro
+    if (!writable && permission.startsWith('financas.') && !permission.endsWith('.read')) return false;
+    return true;
+  }, [permissions, writable]);
 
   const value = useMemo<OrgState>(() => ({
     memberships,
@@ -126,7 +150,8 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     reload,
     refreshAccess,
     can,
-  }), [memberships, activeOrgId, permissions, modules, listLoaded, readyFor, switchOrg, reload, refreshAccess, can]);
+    writable,
+  }), [memberships, activeOrgId, permissions, modules, listLoaded, readyFor, switchOrg, reload, refreshAccess, can, writable]);
 
   return <OrgContext.Provider value={value}>{children}</OrgContext.Provider>;
 }

@@ -451,6 +451,7 @@ export const T = {
     of: 'de',
   },
   methods: { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', outro: 'Outro' },
+  somenteLeitura: 'Esta loja está só para consulta, porque a assinatura venceu. Você pode ver tudo, mas não registrar nada. Renove a assinatura para voltar a registrar.',
   errors: {
     required: 'Preencha este campo.',
     name: 'Digite um nome com até 80 letras.',
@@ -466,6 +467,7 @@ export function errorMessage(error: { code?: string; message?: string } | null |
   if (!error) return T.common.generic;
   const msg = (error.message ?? '').toLowerCase();
   if (msg.includes('failed to fetch') || msg.includes('network') || msg.includes('load failed')) return T.common.offline;
+  if (msg.includes('loja_somente_leitura')) return T.somenteLeitura;
   if (error.code === '42501' || msg.includes('row-level security') || msg.includes('sem permissão')) return T.common.noPermission;
   if (error.code === '23503') return T.common.inUse;
   if (error.code === '23505') return 'Já existe um registro com esses dados. Confira o nome ou o código e tente de novo.';

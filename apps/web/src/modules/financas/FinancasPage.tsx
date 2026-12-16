@@ -41,7 +41,7 @@ function shiftMonth(iso: string, delta: number): string {
  * quem decide é a RLS do banco (has_permission).
  */
 export default function FinancasPage() {
-  const { activeOrgId, can, reload: reloadOrgs } = useOrg();
+  const { activeOrgId, can, reload: reloadOrgs, writable } = useOrg();
   // a aba fica guardada na sessão: se o celular recarregar a página, a pessoa volta para a mesma tela
   const [tab, setTab] = useState<TabId>(() => {
     try {
@@ -109,6 +109,7 @@ export default function FinancasPage() {
             <Icon icon={tema === 'escuro' ? Sun : Moon} />
           </button>
         </div>
+        {!writable ? <p className="fin-campo__msg fin-campo__msg--erro" role="status">{T.somenteLeitura}</p> : null}
         {showMonth && setup.data ? (
           <div className="fin-mes">
             <button type="button" className="fin-iconbtn" aria-label={T.common.prevMonth} onClick={() => setMonth((m) => shiftMonth(m, -1))}><Icon icon={ChevronLeft} /></button>
