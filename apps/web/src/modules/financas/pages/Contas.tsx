@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Send, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
-import { api, useLoad, type Category, type FeeRule } from '../api';
+import { api, useLoad, type Account, type Category, type FeeRule } from '../api';
 import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } from '../money';
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
@@ -29,6 +29,10 @@ export function Contas({ org, can, version, bump }: PageProps) {
   const [fee, setFee] = useState({ method: 'credito', installments: '1', rate: '' });
   const [confirmFee, setConfirmFee] = useState<FeeRule | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
+  const [editAcc, setEditAcc] = useState<Account | null>(null);
+  const [editCat, setEditCat] = useState<Category | null>(null);
+  const [editFee, setEditFee] = useState<FeeRule | null>(null);
+  const [confirmAcc, setConfirmAcc] = useState<Account | null>(null);
 
   if (accounts.loading || balances.loading || cats.loading || fees.loading || tgLink.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
   const err = accounts.error ?? balances.error ?? cats.error ?? fees.error ?? tgLink.error;
@@ -48,12 +52,14 @@ export function Contas({ org, can, version, bump }: PageProps) {
     setErrs(next);
     if (Object.keys(next).length > 0 || initial === null) return;
     setSaving(true); setFormError(null);
-    const res = await api.insertAccount({
-      organization_id: org, created_by: user.id, name, bank: acc.bank.trim() || null, kind: acc.kind, initial_balance_cents: initial,
-    });
+    const fields = { name, bank: acc.bank.trim() || null, kind: acc.kind, initial_balance_cents: initial };
+    const res = editAcc
+      ? await api.updateAccount(editAcc.id, fields)
+      : await api.insertAccount({ organization_id: org, created_by: user.id, ...fields });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
-    setPanel(null); setDone(T.contas.accSaved); reloadAll();
+    if (editAcc && res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setPanel(null); setDone(editAcc ? T.contas.accUpdated : T.contas.accSaved); setEditAcc(null); reloadAll();
   };
 
   const submitCategory = async (e: FormEvent) => {
@@ -65,13 +71,14 @@ export function Contas({ org, can, version, bump }: PageProps) {
     setErrs(next);
     if (Object.keys(next).length > 0) return;
     setSaving(true); setFormError(null);
-    const res = await api.insertCategory({
-      organization_id: org, created_by: user.id, name, direction: cat.direction,
-      nature: cat.direction === 'saida' ? cat.nature : 'variavel',
-    });
+    const nature = cat.direction === 'saida' ? cat.nature : 'variavel';
+    const res = editCat
+      ? await api.updateCategory(editCat.id, { name, nature })
+      : await api.insertCategory({ organization_id: org, created_by: user.id, name, direction: cat.direction, nature });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
-    setPanel(null); setDone(T.contas.catSaved); reloadAll();
+    if (editCat && res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setPanel(null); setDone(editCat ? T.contas.catUpdated : T.contas.catSaved); setEditCat(null); reloadAll();
   };
 
   const connectTelegram = async () => {
@@ -95,6 +102,15 @@ export function Contas({ org, can, version, bump }: PageProps) {
     if (bp === null) next.rate = T.taxas.errRate;
     setErrs(next);
     if (bp === null) return;
+    if (editFee) {
+      setSaving(true); setFormError(null);
+      const up = await api.updateFee(editFee.id, { rate_bp: bp });
+      setSaving(false);
+      if (up.error !== null) { setFormError(up.error); return; }
+      if (up.data.length === 0) { setFormError(T.common.noPermission); return; }
+      setPanel(null); setDone(T.taxas.updated); setEditFee(null); reloadAll();
+      return;
+    }
     const installments = fee.method === 'debito' ? 1 : Number(fee.installments);
     if ((fees.data ?? []).some((f) => f.method === fee.method && f.installments === installments)) { setErrs({ rate: T.taxas.errDup }); return; }
     setSaving(true); setFormError(null);
@@ -122,6 +138,16 @@ export function Contas({ org, can, version, bump }: PageProps) {
     reloadAll();
   };
 
+  const deleteAccount = async () => {
+    if (!confirmAcc) return;
+    setSaving(true);
+    const res = await api.deleteAccount(confirmAcc.id);
+    setSaving(false); setConfirmAcc(null);
+    if (res.error !== null) { setFormError(res.error === T.common.inUse ? T.contas.accInUse : res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setDone(T.contas.accDeleted); reloadAll();
+  };
+
   const deleteCategory = async () => {
     if (!confirmDelete) return;
     setSaving(true);
@@ -132,7 +158,16 @@ export function Contas({ org, can, version, bump }: PageProps) {
     setDone(T.contas.catDeleted); reloadAll();
   };
 
-  const openPanel = (p: Panel) => { setDone(null); setFormError(null); setErrs({}); setPanel(p); };
+  const openPanel = (p: Panel) => { setDone(null); setFormError(null); setErrs({}); setEditAcc(null); setEditCat(null); setEditFee(null); setConfirmAcc(null); setPanel(p); };
+  const openEditAcc = (a: Account) => {
+    openPanel('conta'); setEditAcc(a);
+    setAcc({ name: a.name, bank: a.bank ?? '', kind: a.kind, initial: `${Math.floor(a.initial_balance_cents / 100)},${String(a.initial_balance_cents % 100).padStart(2, '0')}` });
+  };
+  const openEditCat = (c: Category) => { openPanel('categoria'); setEditCat(c); setCat({ name: c.name, direction: c.direction, nature: c.nature }); };
+  const openEditFee = (f: FeeRule) => {
+    openPanel('taxa'); setEditFee(f);
+    setFee({ method: f.method, installments: String(f.installments), rate: String(f.rate_bp / 100).replace('.', ',') });
+  };
   const byDir = (d: 'entrada' | 'saida') => (cats.data ?? []).filter((c) => c.direction === d);
 
   return (
@@ -144,7 +179,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
       {panel === 'conta' ? (
         <Card>
           <form className="fin-stack" onSubmit={submitAccount} noValidate>
-            <h2>{T.contas.accountForm}</h2>
+            <h2>{editAcc ? T.contas.accEditForm : T.contas.accountForm}</h2>
             <Campo label={T.contas.accName} error={errs.name}>{(p) => <input {...p} maxLength={80} value={acc.name} onChange={(e) => setAcc({ ...acc, name: e.target.value })} />}</Campo>
             <div className="fin-grid2">
               <Campo label={T.contas.accBank}>{(p) => <input {...p} maxLength={80} value={acc.bank} onChange={(e) => setAcc({ ...acc, bank: e.target.value })} />}</Campo>
@@ -158,7 +193,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
             </div>
             <Campo label={T.contas.accInitial} hint={T.lanc.amountHint} error={errs.initial}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={acc.initial} onChange={(e) => setAcc({ ...acc, initial: e.target.value })} />}</Campo>
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-            <Botao variant="principal" type="submit" disabled={saving}>{T.contas.accSave}</Botao>
+            <Botao variant="principal" type="submit" disabled={saving}>{editAcc ? T.contas.saveChanges : T.contas.accSave}</Botao>
             <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
           </form>
         </Card>
@@ -167,12 +202,12 @@ export function Contas({ org, can, version, bump }: PageProps) {
       {panel === 'categoria' ? (
         <Card>
           <form className="fin-stack" onSubmit={submitCategory} noValidate>
-            <h2>{T.contas.catForm}</h2>
+            <h2>{editCat ? T.contas.catEditForm : T.contas.catForm}</h2>
             <Campo label={T.contas.catName} error={errs.name}>{(p) => <input {...p} maxLength={80} value={cat.name} onChange={(e) => setCat({ ...cat, name: e.target.value })} />}</Campo>
             <div className="fin-grid2">
               <Campo label={T.contas.catDirection}>
                 {(p) => (
-                  <select {...p} value={cat.direction} onChange={(e) => setCat({ ...cat, direction: e.target.value })}>
+                  <select {...p} disabled={!!editCat} value={cat.direction} onChange={(e) => setCat({ ...cat, direction: e.target.value })}>
                     <option value="saida">{T.contas.saidas}</option>
                     <option value="entrada">{T.contas.entradas}</option>
                   </select>
@@ -190,7 +225,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
               ) : null}
             </div>
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-            <Botao variant="principal" type="submit" disabled={saving}>{T.contas.catSave}</Botao>
+            <Botao variant="principal" type="submit" disabled={saving}>{editCat ? T.contas.saveChanges : T.contas.catSave}</Botao>
             <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
           </form>
         </Card>
@@ -200,7 +235,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
       <Card>
         <div className="fin-between">
           <h2>{T.contas.accounts}</h2>
-          {can('financas.account.create') && !panel ? <Botao icon={Plus} onClick={() => openPanel('conta')}>{T.contas.openAccount}</Botao> : null}
+          {can('financas.account.create') && !panel ? <Botao icon={Plus} onClick={() => { setAcc({ name: '', bank: '', kind: 'corrente', initial: '' }); openPanel('conta'); }}>{T.contas.openAccount}</Botao> : null}
         </div>
         <ul className="fin-lista">
           {(accounts.data ?? []).map((a) => (
@@ -210,8 +245,20 @@ export function Contas({ org, can, version, bump }: PageProps) {
                 <strong>{formatCents(balanceOf.get(a.id) ?? 0)}</strong>
               </div>
               <span className="fin-legenda">{T.contas.kinds[a.kind as keyof typeof T.contas.kinds] ?? a.kind}{a.bank ? ` · ${a.bank}` : ''}</span>
-              {can('financas.account.update') && !a.is_default && !panel ? (
-                <div className="fin-row"><Botao onClick={() => toggleArchive(a.id, a.active)}>{a.active ? T.contas.archive : T.contas.unarchive}</Botao></div>
+              {confirmAcc?.id === a.id ? (
+                <div className="fin-stack" role="alertdialog" aria-label={T.contas.accDeleteConfirm}>
+                  <p>{T.contas.accDeleteConfirm}</p>
+                  <div className="fin-row">
+                    <Botao onClick={deleteAccount} disabled={saving}>{T.common.delete}</Botao>
+                    <Botao onClick={() => setConfirmAcc(null)}>{T.common.cancel}</Botao>
+                  </div>
+                </div>
+              ) : !panel ? (
+                <div className="fin-row">
+                  {can('financas.account.update') ? <Botao icon={Pencil} onClick={() => openEditAcc(a)}>{T.common.edit}</Botao> : null}
+                  {can('financas.account.update') && !a.is_default ? <Botao onClick={() => toggleArchive(a.id, a.active)}>{a.active ? T.contas.archive : T.contas.unarchive}</Botao> : null}
+                  {can('financas.account.delete') && !a.is_default ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmAcc(a); }}>{T.common.delete}</Botao> : null}
+                </div>
               ) : null}
             </li>
           ))}
@@ -221,11 +268,11 @@ export function Contas({ org, can, version, bump }: PageProps) {
       {panel === 'taxa' ? (
         <Card>
           <form className="fin-stack" onSubmit={submitFee} noValidate>
-            <h2>{T.taxas.open}</h2>
+            <h2>{editFee ? T.taxas.editTitle : T.taxas.open}</h2>
             <div className="fin-grid2">
               <Campo label={T.taxas.method}>
                 {(p) => (
-                  <select {...p} value={fee.method} onChange={(e) => setFee({ ...fee, method: e.target.value })}>
+                  <select {...p} disabled={!!editFee} value={fee.method} onChange={(e) => setFee({ ...fee, method: e.target.value })}>
                     <option value="credito">{T.methods.credito}</option>
                     <option value="debito">{T.methods.debito}</option>
                   </select>
@@ -234,7 +281,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
               {fee.method === 'credito' ? (
                 <Campo label={T.taxas.installments}>
                   {(p) => (
-                    <select {...p} value={fee.installments} onChange={(e) => setFee({ ...fee, installments: e.target.value })}>
+                    <select {...p} disabled={!!editFee} value={fee.installments} onChange={(e) => setFee({ ...fee, installments: e.target.value })}>
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? T.taxas.avista : `${n}${T.taxas.vezes}`}</option>)}
                     </select>
                   )}
@@ -243,7 +290,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
             </div>
             <Campo label={T.taxas.rate} hint={T.taxas.rateHint} error={errs.rate}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={fee.rate} onChange={(e) => setFee({ ...fee, rate: e.target.value })} />}</Campo>
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-            <Botao variant="principal" type="submit" disabled={saving}>{T.taxas.save}</Botao>
+            <Botao variant="principal" type="submit" disabled={saving}>{editFee ? T.contas.saveChanges : T.taxas.save}</Botao>
             <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
           </form>
         </Card>
@@ -269,8 +316,11 @@ export function Contas({ org, can, version, bump }: PageProps) {
                       <Botao onClick={deleteFee} disabled={saving}>{T.common.delete}</Botao>
                       <Botao onClick={() => setConfirmFee(null)}>{T.common.cancel}</Botao>
                     </div>
-                  ) : can('financas.fee.delete') && !panel ? (
-                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmFee(f); }}>{T.common.delete}</Botao></div>
+                  ) : !panel ? (
+                    <div className="fin-row">
+                      {can('financas.fee.update') ? <Botao icon={Pencil} onClick={() => openEditFee(f)}>{T.common.edit}</Botao> : null}
+                      {can('financas.fee.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmFee(f); }}>{T.common.delete}</Botao> : null}
+                    </div>
                   ) : null}
                 </li>
               ))}
@@ -308,7 +358,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
       <Card>
         <div className="fin-between">
           <h2>{T.contas.categories}</h2>
-          {can('financas.category.create') && !panel ? <Botao icon={Plus} onClick={() => openPanel('categoria')}>{T.contas.openCategory}</Botao> : null}
+          {can('financas.category.create') && !panel ? <Botao icon={Plus} onClick={() => { setCat({ name: '', direction: 'saida', nature: 'variavel' }); openPanel('categoria'); }}>{T.contas.openCategory}</Botao> : null}
         </div>
         {(['saida', 'entrada'] as const).map((d) => (
           <div key={d} className="fin-stack">
@@ -325,8 +375,11 @@ export function Contas({ org, can, version, bump }: PageProps) {
                       <Botao onClick={deleteCategory} disabled={saving}>{T.common.delete}</Botao>
                       <Botao onClick={() => setConfirmDelete(null)}>{T.common.cancel}</Botao>
                     </div>
-                  ) : can('financas.category.delete') && !panel ? (
-                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmDelete(c); }}>{T.common.delete}</Botao></div>
+                  ) : !panel ? (
+                    <div className="fin-row">
+                      {can('financas.category.update') ? <Botao icon={Pencil} onClick={() => openEditCat(c)}>{T.common.edit}</Botao> : null}
+                      {can('financas.category.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmDelete(c); }}>{T.common.delete}</Botao> : null}
+                    </div>
                   ) : null}
                 </li>
               ))}
