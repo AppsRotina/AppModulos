@@ -255,6 +255,8 @@ export const T = {
     segItem: 'Por aparelho',
     toReceive: 'A receber',
     toReceiveEmpty: 'Nenhuma parcela em aberto.',
+    seeInstallments: 'Ver parcelas',
+    paidSummary: 'Parcelas recebidas',
     receive: 'Receber parcela',
     unreceive: 'Desfazer recebimento',
     received: 'Parcela recebida. O valor já entrou na conta.',

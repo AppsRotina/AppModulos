@@ -94,6 +94,8 @@ export function Vendas({ org, can, version, bump }: PageProps) {
               <Card>
                 <h2>{T.vendas.toReceive}</h2>
                 <p><strong>{formatCents(unpaidTotal)}</strong> <span className="fin-muted">({unpaid.length})</span></p>
+                <details className="fin-detalhes">
+                <summary>{T.vendas.seeInstallments} ({unpaid.length})</summary>
                 <ul className="fin-lista">
                   {unpaid.slice(0, 20).map((p) => (
                     <li key={p.installment_id} className="fin-item">
@@ -109,6 +111,7 @@ export function Vendas({ org, can, version, bump }: PageProps) {
                     </li>
                   ))}
                 </ul>
+                </details>
               </Card>
             ) : null}
 
@@ -135,12 +138,17 @@ export function Vendas({ org, can, version, bump }: PageProps) {
                         {r.realized > 0 ? <p><strong>{T.troca.gain}: </strong><Valor direction="entrada" cents={r.realized} /></p> : null}
                       </>
                     )}
+                    {paidBy(r).length > 0 ? (
+                    <details className="fin-detalhes">
+                    <summary>{T.vendas.paidSummary}: {paidBy(r).length}</summary>
                     {paidBy(r).map((p) => (
                       <div key={p.installment_id} className="fin-row">
                         <span className="fin-legenda">{T.vendas.installmentOf} {p.number}/{p.total_count}: {formatCents(p.amount_cents)} · {T.vendas.paidOn} {formatDateBr(p.paid_on ?? '')}</span>
                         {can('financas.sale.delete') ? <Botao onClick={() => unreceive(p)} disabled={saving}>{T.vendas.unreceive}</Botao> : null}
                       </div>
                     ))}
+                    </details>
+                    ) : null}
                     {confirm === `${r.kind}-${r.id}` ? (
                       <div className="fin-stack" role="alertdialog" aria-label={r.kind === 'venda' ? T.vendas.confirmUndo : T.troca.confirmUndo}>
                         <p>{r.kind === 'venda' ? T.vendas.confirmUndo : T.troca.confirmUndo}</p>

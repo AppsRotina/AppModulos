@@ -155,3 +155,11 @@ a.fin-btn { text-decoration: none; }
 .fin-pie__cor { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; }
 .fin-pie__cor--venda { background: var(--fin-acao); }
 .fin-pie__cor--compra { background: var(--fin-contorno); }
+
+/* parcelas recolhidas: abre quando a pessoa quer ver */
+.fin-detalhes > summary { list-style: none; cursor: pointer; min-height: var(--fin-toque); display: flex; align-items: center; gap: var(--fin-espaco-1); color: var(--fin-contorno); font-weight: 600; }
+.fin-detalhes > summary::-webkit-details-marker { display: none; }
+.fin-detalhes > summary::after { content: '▾'; margin-left: auto; transition: transform 0.2s; }
+.fin-detalhes[open] > summary::after { transform: rotate(180deg); }
+.fin-detalhes > summary:focus-visible { outline: 2px solid var(--fin-foco); outline-offset: 2px; border-radius: var(--fin-raio-sm); }
+@media (prefers-reduced-motion: reduce) { .fin-detalhes > summary::after { transition: none; } }
