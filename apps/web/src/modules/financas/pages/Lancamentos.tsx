@@ -44,6 +44,7 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Tx | null>(null);
 
   const activeAccounts = (accounts.data ?? []).filter((a) => a.active);
   const defaultAccount = activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? '';
@@ -67,7 +68,6 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const canDelete = can('financas.transaction.delete');
   // na casa, lançamentos feitos à mão podem ser editados e excluídos (ícones)
   const homeManual = kind === 'casa';
-  const [confirmDelete, setConfirmDelete] = useState<Tx | null>(null);
   const openEdit = (r: Tx) => {
     setDone(null); setEditing(r); setErrors({}); setFormError(null);
     setForm({
