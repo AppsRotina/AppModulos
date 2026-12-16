@@ -7,6 +7,9 @@ import { useAuth } from '../auth/AuthProvider';
 import { useOrg } from '../org/OrgProvider';
 import { supabase } from '../lib/supabase';
 import { Botao } from '../modules/financas/ui';
+import { useEffect } from 'react';
+
+type Pedido = { scheduled_for: string; cancelled_at: string | null } | null;
 
 // tabelas do financeiro que têm organization_id (linhas de venda e troca vêm junto pelo id da venda/troca)
 const TABELAS = [
@@ -34,6 +37,31 @@ export function MeusDadosPage() {
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pronto, setPronto] = useState(false);
+
+  const [pedido, setPedido] = useState<Pedido>(null);
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const [msgExclusao, setMsgExclusao] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('conta_exclusoes').select('scheduled_for, cancelled_at').eq('user_id', user.id).maybeSingle()
+      .then(({ data }) => setPedido(data as Pedido));
+  }, [user]);
+
+  const pedirExclusao = async () => {
+    setMsgExclusao(null);
+    const { data, error } = await supabase.rpc('solicitar_exclusao_conta');
+    if (error) { setMsgExclusao('Não foi possível pedir a exclusão agora. Tente de novo.'); return; }
+    setPedido({ scheduled_for: String(data), cancelled_at: null });
+    setConfirmarExclusao(false);
+  };
+
+  const cancelarExclusao = async () => {
+    setMsgExclusao(null);
+    const { error } = await supabase.rpc('cancelar_exclusao_conta');
+    if (error) { setMsgExclusao('Não foi possível cancelar agora. Tente de novo.'); return; }
+    setPedido(null);
+  };
 
   if (!user) {
     return (
@@ -83,6 +111,25 @@ export function MeusDadosPage() {
         </Botao>
         {pronto ? <p role="status">Arquivo gerado. Confira a pasta de downloads do aparelho.</p> : null}
         {erro ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{erro}</p> : null}
+        <h2>Excluir minha conta</h2>
+        {pedido && !pedido.cancelled_at ? (
+          <>
+            <p role="status">Sua conta será excluída em {new Date(pedido.scheduled_for).toLocaleDateString('pt-BR')}. Até lá, você pode cancelar.</p>
+            <Botao onClick={cancelarExclusao}>Cancelar a exclusão</Botao>
+          </>
+        ) : confirmarExclusao ? (
+          <>
+            <p>Ao excluir, sua conta sai de todas as lojas e casas. Se a loja tiver outra pessoa, ela continua usando normalmente, e os lançamentos que você criou continuam na loja. Se você for a única pessoa, a loja sai do app. Você tem 7 dias para cancelar.</p>
+            <Botao variant="principal" onClick={pedirExclusao}>Sim, pedir a exclusão</Botao>
+            <Botao onClick={() => setConfirmarExclusao(false)}>Não, voltar</Botao>
+          </>
+        ) : (
+          <>
+            <p>Você pode pedir a exclusão da sua conta. Ela só acontece depois de 7 dias.</p>
+            <Botao onClick={() => setConfirmarExclusao(true)}>Quero excluir minha conta</Botao>
+          </>
+        )}
+        {msgExclusao ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{msgExclusao}</p> : null}
         <p><Link to="/termos">Termos de uso</Link> · <Link to="/privacidade">Política de privacidade</Link> · <Link to="/">Voltar ao app</Link></p>
       </div>
     </Frame>
