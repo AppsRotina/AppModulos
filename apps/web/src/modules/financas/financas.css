@@ -39,12 +39,15 @@
 /* campos */
 .fin-campo { display: flex; flex-direction: column; gap: var(--fin-espaco-1); min-width: 0; }
 .fin-campo label { font-weight: 600; color: var(--fin-titulo); }
-.fin-campo input, .fin-campo select, .fin-campo textarea { width: 100%; min-height: var(--fin-campo); padding: 0 var(--fin-espaco-2); background: var(--fin-superficie); color: var(--fin-texto); border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-sm); }
+.fin-campo input, .fin-campo select, .fin-campo textarea { box-sizing: border-box; width: 100%; height: var(--fin-campo); min-height: var(--fin-campo); padding: 0 var(--fin-espaco-2); background: var(--fin-superficie); color: var(--fin-texto); border: 1px solid var(--fin-borda); border-radius: var(--fin-raio-sm); }
+.fin-campo input[type="date"] { min-width: 0; }
+.fin-campo input:disabled, .fin-campo select:disabled { opacity: 0.6; }
 .fin-campo input:focus, .fin-campo select:focus { border: 2px solid var(--fin-foco); padding: 0 calc(var(--fin-espaco-2) - 1px); outline: none; }
 .fin-campo--erro input, .fin-campo--erro select { border: 2px solid var(--fin-erro); padding: 0 calc(var(--fin-espaco-2) - 1px); }
 .fin-campo__msg { color: var(--fin-texto-apoio); }
 .fin-campo__msg--erro { color: var(--fin-erro); font-weight: 600; }
-.fin-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--fin-espaco-2); }
+.fin-grid2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fin-espaco-2); align-items: start; }
+@media (min-width: 560px) { .fin-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fin-check { display: flex; align-items: center; gap: var(--fin-espaco-1); min-height: var(--fin-toque); }
 .fin-check input { width: 24px; height: 24px; accent-color: var(--fin-roxo); }
 
@@ -141,3 +144,6 @@ a.fin-btn { text-decoration: none; }
 @media (min-width: 1100px) {
   .fin-wrap { max-width: 1120px; }
 }
+
+/* títulos dentro de formulários: tamanho de seção, não de página */
+.fin-root .fin-stack > h2:first-child { font-size: var(--fin-fs-titulo-1); line-height: var(--fin-lh-titulo-1); }
