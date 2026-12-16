@@ -39,7 +39,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [buy, setBuy] = useState({ productId: '', product: '', box: false, boxName: '', qty: '1', qtyOther: '', identifier: '', cost: '', asking: '', from: '', date: todayIso(), pay: true, account: '' });
   const [buyErr, setBuyErr] = useState<Record<string, string>>({});
   // formulário de produto
-  const [prod, setProd] = useState({ name: '', qty: '', cost: '', date: '', min: '', asking: '', pay: false });
+  const [prod, setProd] = useState({ name: '', qty: '', qtyOther: '', cost: '', date: '', min: '', asking: '', pay: false });
   const [prodErr, setProdErr] = useState<Record<string, string>>({});
   // formulário de edição de unidade
   // formulário de venda
@@ -76,7 +76,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     const units = allItems.filter((i) => i.product_id === edit.product_id && i.status === 'em_estoque');
     const cheapest = units.length ? units[0].cost_cents : 0;
     setProd({
-      name: edit.name, qty: String(units.length), cost: units.length ? centsToInput(cheapest) : '',
+      name: edit.name, qty: units.length > 10 ? 'mais' : String(units.length), qtyOther: units.length > 10 ? String(units.length) : '', cost: units.length ? centsToInput(cheapest) : '',
       date: units.length ? units.reduce((d, u) => (u.acquired_on < d ? u.acquired_on : d), units[0].acquired_on) : todayIso(),
       min: edit.min_stock > 0 ? String(edit.min_stock) : '', asking: edit.asking_price_cents != null ? centsToInput(edit.asking_price_cents) : '', pay: false,
     });
@@ -142,7 +142,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     if (name.length < 1 || name.length > 120) errs.name = T.errors.itemName;
     const min = prod.min.trim() === '' ? 0 : parseQuantity(prod.min);
     if (min === null) errs.min = T.produtos.quantityErr;
-    const qtyNew = /^\d{1,3}$/.test(prod.qty.trim()) && Number(prod.qty) <= 200 ? Number(prod.qty) : null;
+    const qtyNew = prod.qty === 'mais' ? (/^\d{1,3}$/.test(prod.qtyOther.trim()) && Number(prod.qtyOther) <= 200 ? Number(prod.qtyOther) : null) : Number(prod.qty);
     if (qtyNew === null) errs.qty = T.produtos.qtyErr;
     const cost = prod.cost.trim() === '' ? 0 : parseMoneyToCents(prod.cost);
     if (cost === null) errs.cost = T.errors.amount;
@@ -406,7 +406,17 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               {(p) => <input {...p} maxLength={120} autoComplete="off" value={prod.name} onChange={(e) => setProd({ ...prod, name: e.target.value })} />}
             </Campo>
             <div className="fin-grid2">
-              <Campo label={T.produtos.qtyNow} hint={T.produtos.qtyHint} error={prodErr.qty}>{(p) => <input {...p} inputMode="numeric" autoComplete="off" value={prod.qty} onChange={(e) => setProd({ ...prod, qty: e.target.value })} />}</Campo>
+              <Campo label={T.produtos.qtyNow} hint={T.produtos.qtyHint} error={prodErr.qty}>
+                {(p) => (
+                  <select {...p} value={prod.qty} onChange={(e) => setProd({ ...prod, qty: e.target.value })}>
+                    {Array.from({ length: 11 }, (_, i) => i).map((n) => <option key={n} value={String(n)}>{n}</option>)}
+                    <option value="mais">{T.produtos.qtyMore}</option>
+                  </select>
+                )}
+              </Campo>
+              {prod.qty === 'mais' ? (
+                <Campo label={T.produtos.qtyOther} error={prodErr.qty}>{(p) => <input {...p} inputMode="numeric" autoComplete="off" value={prod.qtyOther} onChange={(e) => setProd({ ...prod, qtyOther: e.target.value })} />}</Campo>
+              ) : null}
               <Campo label={T.produtos.costEach} hint={T.produtos.costAllHint} error={prodErr.cost}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={prod.cost} onChange={(e) => setProd({ ...prod, cost: e.target.value })} />}</Campo>
               <Campo label={T.estoque.date} error={prodErr.date}>{(p) => <input {...p} type="date" value={prod.date} onChange={(e) => setProd({ ...prod, date: e.target.value })} />}</Campo>
               <Campo label={T.produtos.askingDefault} error={prodErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={prod.asking} onChange={(e) => setProd({ ...prod, asking: e.target.value })} />}</Campo>

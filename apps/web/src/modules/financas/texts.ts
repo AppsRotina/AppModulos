@@ -442,6 +442,8 @@ export function errorMessage(error: { code?: string; message?: string } | null |
   if (msg.includes('item recebido já saiu')) return T.troca.receivedLocked;
   if (msg.includes('parcela recebida')) return T.troca.paidLocked;
   if (msg.includes('parcela já recebida')) return 'Essa parcela já foi recebida. Atualize a lista.';
+  if (msg.includes('could not find the function') || msg.includes('pgrst202') || msg.includes('financas_create_home_space') || msg.includes('financas_transfer_to_home') || msg.includes('financas_spaces')) return 'Falta aplicar a parte nova do banco (supabase/cloud/7-espaco-casa.sql no SQL Editor do Supabase). Quem administra o app precisa rodar essa parte.';
+  if (msg.includes('já existe um espaço da casa')) return 'Você já tem um espaço da casa. Troque para ele no seletor do topo.';
   if (msg.includes('item já vendido')) return 'Esse item já foi vendido. Atualize a lista para ver o estoque certo.';
   return T.common.generic;
 }
