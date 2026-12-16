@@ -1,7 +1,7 @@
 -- =============================================================================
 -- APP FINANÇAS, parte 2a-financas-modulo: Módulo de finanças: contas, lançamentos, estoque e vendas
 -- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.
--- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4, 5, 6 e 7, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.
+-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4, 5, 6, 7 e 8, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
