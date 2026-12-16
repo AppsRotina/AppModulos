@@ -91,7 +91,8 @@ export function Estoque({ org, can, version, bump }: PageProps) {
       price: item && item.asking_price_cents !== null ? centsToInput(item.asking_price_cents) : '', date: todayIso(), customer: '',
       method: 'pix', account: defaultAccount, installments: '1', term: false, entry: '', termCount: '1', firstDue: addMonthsIso(todayIso(), 1),
     });
-    setPanel({ kind: 'sell', item });
+    // sempre o formulário completo de venda: o produto vem escolhido, a quantidade e tudo mais continuam disponíveis
+    setPanel({ kind: 'sell' });
   };
   const openTrade = (item?: StockItem) => { setDone(null); setFormError(null); setPanel({ kind: 'trade', item }); };
 
