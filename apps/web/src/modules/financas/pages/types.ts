@@ -12,4 +12,6 @@ export interface PageProps {
   homeId?: string | null;
   /** Recarrega as lojas; com um id, escolhe esse espaço. */
   reloadOrgs?: (selectOrgId?: string) => void;
+  /** Porcentagem (em pontos-base) de cada venda recebida que vai para a casa. */
+  homeShare?: number;
 }

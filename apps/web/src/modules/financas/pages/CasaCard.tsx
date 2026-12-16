@@ -12,10 +12,20 @@ interface Props {
   homeId: string | null;
   reloadOrgs: (selectOrgId?: string) => void;
   bump: () => void;
+  homeShare: number;
 }
 
 /** Espaço da casa: criar (se ainda não existe) e tirar dinheiro da loja para a casa. */
-export function CasaCard({ org, can, kind, homeId, reloadOrgs, bump }: Props) {
+export function CasaCard({ org, can, kind, homeId, reloadOrgs, bump, homeShare }: Props) {
+  const [share, setShare] = useState(String(homeShare / 100).replace('.', ','));
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const saveShare = async () => {
+    const pct = Number(share.replace(',', '.'));
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) { setShareMsg(T.casa.shareErr); return; }
+    const res = await api.setHomeShare(org, Math.round(pct * 100));
+    if (res.error !== null) { setShareMsg(res.error); return; }
+    setShareMsg(T.casa.shareSaved); bump();
+  };
   const storeAccounts = useLoad(() => api.accounts(org), [org]);
   const homeAccounts = useLoad(() => (homeId ? api.accounts(homeId) : Promise.resolve({ data: [], error: null })), [homeId]);
   const [done, setDone] = useState<string | null>(null);
@@ -75,6 +85,11 @@ export function CasaCard({ org, can, kind, homeId, reloadOrgs, bump }: Props) {
     <Card>
       <h2>{T.casa.title}</h2>
       <p className="fin-muted">{T.casa.moveHint}</p>
+      <div className="fin-stack">
+        <Campo label={T.casa.shareLabel} hint={T.casa.shareHint}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={share} onChange={(e) => setShare(e.target.value)} />}</Campo>
+        {shareMsg ? <p className="fin-legenda">{shareMsg}</p> : null}
+        {can('financas.account.update') ? <Botao onClick={saveShare}>{T.casa.shareSave}</Botao> : null}
+      </div>
       {done ? <Sucesso>{done}</Sucesso> : null}
       {error ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{error}</p> : null}
       {!open && can('financas.transaction.create') ? (

@@ -18,14 +18,15 @@ const GROUPS = [
   ["5-excluir-compra.sql", "Excluir uma compra do estoque devolve o dinheiro à conta", (f) => f >= "20261212" && f < "20261213"],
   ["6-data-compra.sql", "Editar a data de uma compra também ajusta o lançamento na conta", (f) => f >= "20261213" && f < "20261214"],
   ["7-espaco-casa.sql", "Espaço da casa e retirada da loja para a casa", (f) => f >= "20261214" && f < "20261214000002"],
-  ["8-padaria.sql", "Categoria Padaria na casa", (f) => f >= "20261214000002"],
+  ["8-padaria.sql", "Categoria Padaria na casa", (f) => f >= "20261214000002" && f < "20261214000003"],
+  ["9-repasse-casa.sql", "Repasse automático de cada venda para a casa", (f) => f >= "20261214000003"],
 ];
 for (const [name, title, pick] of GROUPS) {
   const parts = [
     "-- =============================================================================",
     `-- APP FINANÇAS, parte ${name.replace(".sql", "")}: ${title}`,
     "-- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.",
-    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4, 5, 6, 7 e 8, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.",
+    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4, 5, 6, 7, 8 e 9, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.",
     "-- =============================================================================",
     "",
   ];

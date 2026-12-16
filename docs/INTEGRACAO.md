@@ -147,3 +147,9 @@ A cor de ação do design system (rosa `#ee108c`, contraste de 4,1:1 com texto b
 O teste `supabase/tests/scripts/export-import-test.mjs` prova que exportar e importar mantém saldo, lucro, parcelas, estoque, trocas e lançamentos idênticos.
 
 **Decisões do app independente:** a sessão fica no aparelho (para o celular não pedir senha toda hora) e é apagada no logout. A tela de entrada limita a senha a 8 caracteres com letras e números. O endereço da loja é gerado sem acento. Convites usam o fluxo do core (`create_invitation` e `accept_invitation`), com o código só no fragmento do link, sem e-mail.
+
+## 10d. Repasse de vendas para a casa (migração 20261214000003)
+- `financas_spaces.home_share_bp` (padrão 2500 = 25%) define quanto de cada venda recebida na hora vai para a casa.
+- Ao registrar a venda, `financas_repasse_venda` chama `financas_transfer_to_home` com a conta que recebeu a venda. Desfazer a venda apaga os dois lançamentos do repasse (descrição "Repasse da venda <id>").
+- Venda 100% a prazo não repassa nada até o dinheiro entrar.
+- `financas_set_home_share` muda o percentual (0 a 100).

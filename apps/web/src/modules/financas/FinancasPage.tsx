@@ -84,7 +84,8 @@ export default function FinancasPage() {
     if (setup.loading) return <Estado kind="carregando">{T.setup.preparing}</Estado>;
     if (setup.error) return <Estado kind="erro" title={T.setup.title} action={<button type="button" className="fin-btn fin-btn--secundario" onClick={setup.reload}>{T.common.retry}</button>}>{setup.error}</Estado>;
     if (setup.data === 0) return <Estado kind="vazio" title={T.setup.title}>{T.setup.noAccount}</Estado>;
-    const common = { org, can, month, version, bump, kind, homeId, reloadOrgs };
+    const homeShare = spaces.data?.find((s) => s.organization_id === org)?.home_share_bp ?? 2500;
+    const common = { org, can, month, version, bump, kind, homeId, reloadOrgs, homeShare };
     switch (current) {
       case 'inicio': return <Inicio {...common} goNew={() => { setOpenNew(true); setTab('lancamentos'); }} />;
       case 'lancamentos': return <Lancamentos {...common} startOpen={openNew} onOpened={() => setOpenNew(false)} />;

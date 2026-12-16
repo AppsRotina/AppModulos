@@ -38,6 +38,7 @@ No painel do seu projeto no Supabase:
 | 9 | `6-data-compra.sql` |
 | 10 | `7-espaco-casa.sql` |
 | 11 | `8-padaria.sql` |
+| 12 | `9-repasse-casa.sql` |
 
 5. **Confira:** rode `select count(*) from public.permissions where module = 'financas';`. O resultado tem que ser **24**.
 
