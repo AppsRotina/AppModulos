@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Tx } from '../api';
 import { nextMonthStart, todayIso } from '../dates';
@@ -32,7 +32,7 @@ function pieSlices(first: number, second: number): { key: string; d: string; fil
   return [slice(0, f1, 'venda', 'var(--fin-acao)'), slice(f1, 1, 'compra', 'var(--fin-contorno)')].filter((s) => s.d !== '');
 }
 
-export function Lancamentos({ org, can, month, version, bump, startOpen, onOpened }: PageProps & { startOpen: boolean; onOpened: () => void }) {
+export function Lancamentos({ org, can, month, version, bump, startOpen, onOpened, kind }: PageProps & { startOpen: boolean; onOpened: () => void }) {
   const { user } = useAuth();
   const tx = useLoad(() => api.transactions(org, month, nextMonthStart(month)), [org, month, version]);
   const accounts = useLoad(() => api.accounts(org), [org, version]);
@@ -63,6 +63,30 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const catName = new Map((cats.data ?? []).map((c) => [c.id, c.name]));
   const accName = new Map((accounts.data ?? []).map((a) => [a.id, a.name]));
   const canCreate = can('financas.transaction.create');
+  const canUpdate = can('financas.transaction.update');
+  const canDelete = can('financas.transaction.delete');
+  // na casa, lançamentos feitos à mão podem ser editados e excluídos (ícones)
+  const homeManual = kind === 'casa';
+  const [confirmDelete, setConfirmDelete] = useState<Tx | null>(null);
+  const openEdit = (r: Tx) => {
+    setDone(null); setEditing(r); setErrors({}); setFormError(null);
+    setForm({
+      direction: r.direction, amount: `${Math.floor(r.amount_cents / 100)},${String(r.amount_cents % 100).padStart(2, '0')}`, occurredOn: r.occurred_on,
+      accountId: r.account_id, description: r.description ?? '', categoryId: r.category_id ?? '',
+    });
+  };
+  const doDelete = async () => {
+    if (!confirmDelete) return;
+    setSaving(true);
+    const res = await api.deleteTransaction(confirmDelete.id);
+    setSaving(false);
+    setConfirmDelete(null);
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
+    setDone(T.lanc.deleted);
+    tx.reload();
+    bump();
+  };
   const linked = (r: Tx) => r.sale_id !== null || r.stock_item_id !== null || r.source === 'troca';
 
   const close = () => { setForm(null); setEditing(null); setErrors({}); setFormError(null); };
@@ -195,6 +219,20 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
                   {r.occurred_on.split('-').reverse().join('/')} · {accName.get(r.account_id) ?? ''}
                   {r.category_id ? ` · ${catName.get(r.category_id) ?? ''}` : ''}
                 </span>
+                {homeManual && !linked(r) && confirmDelete?.id === r.id ? (
+                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmDelete}>
+                    <p>{T.lanc.confirmDelete} ({formatCents(r.amount_cents)})</p>
+                    <div className="fin-row">
+                      <Botao onClick={doDelete} disabled={saving}>{T.lanc.confirmYes}</Botao>
+                      <Botao onClick={() => setConfirmDelete(null)}>{T.lanc.confirmNo}</Botao>
+                    </div>
+                  </div>
+                ) : homeManual && !linked(r) && !form ? (
+                  <div className="fin-row">
+                    {canUpdate ? <Botao iconOnly icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
+                    {canDelete ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
+                  </div>
+                ) : null}
                 {linked(r) ? <span className="fin-legenda">{r.sale_id ? T.lanc.fromSale : r.source === 'troca' ? T.lanc.fromTrade : T.lanc.fromStock}</span> : null}
               </li>
             ))}
