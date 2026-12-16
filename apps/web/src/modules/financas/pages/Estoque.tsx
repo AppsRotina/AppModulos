@@ -43,7 +43,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const [prod, setProd] = useState({ name: '', min: '', asking: '' });
   const [prodErr, setProdErr] = useState<Record<string, string>>({});
   // formulário de edição de unidade
-  const [ed, setEd] = useState({ identifier: '', cost: '', asking: '', from: '' });
+  const [ed, setEd] = useState({ name: '', date: '', identifier: '', cost: '', asking: '', from: '' });
   const [edErr, setEdErr] = useState<Record<string, string>>({});
   // formulário de venda
   const [sell, setSell] = useState({
@@ -81,7 +81,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   };
   const openEditItem = (item: StockItem) => {
     setDone(null); setFormError(null); setEdErr({});
-    setEd({ identifier: item.identifier ?? '', cost: centsToInput(item.cost_cents), asking: item.asking_price_cents != null ? centsToInput(item.asking_price_cents) : '', from: item.acquired_from ?? '' });
+    setEd({ name: item.name, date: item.acquired_on, identifier: item.identifier ?? '', cost: centsToInput(item.cost_cents), asking: item.asking_price_cents != null ? centsToInput(item.asking_price_cents) : '', from: item.acquired_from ?? '' });
     setPanel({ kind: 'editItem', item });
   };
   const openSell = (item?: StockItem) => {
@@ -167,6 +167,9 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     e.preventDefault();
     if (panel?.kind !== 'editItem') return;
     const errs: Record<string, string> = {};
+    const newName = ed.name.trim();
+    if (newName.length < 1 || newName.length > 120) errs.name = T.errors.itemName;
+    if (!isValidIsoDate(ed.date)) errs.date = T.errors.date;
     const cost = ed.cost.trim() === '' ? 0 : parseMoneyToCents(ed.cost);
     if (cost === null) errs.cost = T.errors.amount;
     const asking = ed.asking.trim() === '' ? null : parseMoneyToCents(ed.asking);
@@ -174,8 +177,14 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     setEdErr(errs);
     if (Object.keys(errs).length > 0 || cost === null) return;
     setSaving(true); setFormError(null);
+    // o nome mora no produto: trocar o nome aqui renomeia todas as unidades dele
+    const prod = prodList.find((x) => x.product_id === panel.item.product_id);
+    if (prod && newName !== prod.name) {
+      const rn = await api.updateProduct({ _organization_id: org, _product_id: prod.product_id, _name: newName, _min_stock: prod.min_stock, _asking_cents: prod.asking_price_cents });
+      if (rn.error !== null) { setSaving(false); setFormError(rn.error); return; }
+    }
     const res = await api.updateStock(panel.item.id, {
-      identifier: ed.identifier.trim() || null, cost_cents: cost, asking_price_cents: asking, acquired_from: ed.from.trim() || null,
+      identifier: ed.identifier.trim() || null, cost_cents: cost, asking_price_cents: asking, acquired_from: ed.from.trim() || null, acquired_on: ed.date,
     });
     setSaving(false);
     if (res.error !== null) { setFormError(res.error); return; }
@@ -426,6 +435,8 @@ export function Estoque({ org, can, version, bump }: PageProps) {
           <form className="fin-stack" onSubmit={submitEditItem} noValidate>
             <h2>{T.produtos.editItemTitle}: {panel.item.name}</h2>
             <div className="fin-grid2">
+              <Campo label={T.produtos.productName} error={edErr.name}>{(p) => <input {...p} maxLength={120} autoComplete="off" value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} />}</Campo>
+              <Campo label={T.estoque.date} error={edErr.date}>{(p) => <input {...p} type="date" value={ed.date} onChange={(e) => setEd({ ...ed, date: e.target.value })} />}</Campo>
               <Campo label={T.estoque.cost} hint={T.produtos.costFixHint} error={edErr.cost}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={ed.cost} onChange={(e) => setEd({ ...ed, cost: e.target.value })} />}</Campo>
               <Campo label={T.estoque.asking} error={edErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={ed.asking} onChange={(e) => setEd({ ...ed, asking: e.target.value })} />}</Campo>
               <Campo label={T.estoque.identifier}>{(p) => <input {...p} maxLength={60} value={ed.identifier} onChange={(e) => setEd({ ...ed, identifier: e.target.value })} />}</Campo>

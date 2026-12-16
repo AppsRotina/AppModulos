@@ -15,14 +15,15 @@ const GROUPS = [
   ["2d-telegram.sql", "Bot do Telegram (tabelas e funções)", (f) => f.startsWith("20261204")],
   ["3-app.sql", "Ajustes do app independente (módulo liberado, acesso rápido)", (f) => f >= "20261210" && f < "20261211"],
   ["4-produtos.sql", "Estoque: produtos, quantidade, edição e resumo por produto", (f) => f >= "20261211" && f < "20261212"],
-  ["5-excluir-compra.sql", "Excluir uma compra do estoque devolve o dinheiro à conta", (f) => f >= "20261212"],
+  ["5-excluir-compra.sql", "Excluir uma compra do estoque devolve o dinheiro à conta", (f) => f >= "20261212" && f < "20261213"],
+  ["6-data-compra.sql", "Editar a data de uma compra também ajusta o lançamento na conta", (f) => f >= "20261213"],
 ];
 for (const [name, title, pick] of GROUPS) {
   const parts = [
     "-- =============================================================================",
     `-- APP FINANÇAS, parte ${name.replace(".sql", "")}: ${title}`,
     "-- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.",
-    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4 e 5, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.",
+    "-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4, 5 e 6, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.",
     "-- =============================================================================",
     "",
   ];

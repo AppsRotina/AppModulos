@@ -35,6 +35,7 @@ No painel do seu projeto no Supabase:
 | 6 | `3-app.sql` |
 | 7 | `4-produtos.sql` |
 | 8 | `5-excluir-compra.sql` |
+| 9 | `6-data-compra.sql` |
 
 5. **Confira:** rode `select count(*) from public.permissions where module = 'financas';`. O resultado tem que ser **24**.
 
@@ -48,6 +49,8 @@ Testei esses oito arquivos, na ordem, num banco vazio, sem nenhum erro.
 
 ### Já criou o projeto antes? Rode só as partes que faltam
 A parte 4 (`4-produtos.sql`) traz o **cadastro de produtos, a quantidade, a edição, o aviso de estoque mínimo e o resumo por produto**. Se o seu projeto já tem as partes 1 a 3, abra o **SQL Editor**, cole **só o `4-produtos.sql`** e toque em **Run**. Não rode as outras de novo. Seus dados continuam: os produtos são criados sozinhos a partir dos nomes que você já cadastrou. Depois de rodar, publique o app de novo na Vercel (a tela nova só funciona com a parte 4 aplicada).
+
+A parte 6 (`6-data-compra.sql`) permite mudar a data de uma compra e ajusta o lançamento na conta. Rode-a uma vez, depois da 5.
 
 A parte 5 (`5-excluir-compra.sql`) faz com que **excluir uma compra do estoque também tire o gasto da conta**. Rode-a depois da parte 4, uma vez só.
 
