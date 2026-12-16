@@ -224,7 +224,7 @@ export const T = {
     asking: 'Por quanto pretende vender (opcional)',
     from: 'De quem comprou (opcional)',
     date: 'Data da compra',
-    pay: 'Lançar a compra como saída na conta',
+    pay: 'Descontar do saldo da conta agora (desmarque se a compra já tinha sido paga antes)',
     account: 'Conta',
     save: 'Guardar no estoque e controlar o lucro',
     saved: 'Item guardado no estoque.',

@@ -112,6 +112,9 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   }, []);
   const refreshAccess = useCallback(() => { setReadyFor(null); setAccessVersion((v) => v + 1); }, []);
 
+  // mesma função enquanto as permissões não mudam: quem depende de `can` não refaz o trabalho à toa
+  const can = useCallback((permission: string) => permissions.has(permission), [permissions]);
+
   const value = useMemo<OrgState>(() => ({
     memberships,
     activeOrgId,
@@ -122,8 +125,8 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     switchOrg,
     reload,
     refreshAccess,
-    can: (permission) => permissions.has(permission),
-  }), [memberships, activeOrgId, permissions, modules, listLoaded, readyFor, switchOrg, reload, refreshAccess]);
+    can,
+  }), [memberships, activeOrgId, permissions, modules, listLoaded, readyFor, switchOrg, reload, refreshAccess, can]);
 
   return <OrgContext.Provider value={value}>{children}</OrgContext.Provider>;
 }

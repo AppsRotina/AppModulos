@@ -41,6 +41,14 @@ export function StandaloneApp() {
   return <StandaloneInner />;
 }
 
+// cada módulo vira um componente lazy só uma vez: recriar o componente faria a tela inteira desmontar e carregar de novo
+const lazyPages = new Map<string, ReturnType<typeof lazy>>();
+function pageFor(m: { id: string; component: Parameters<typeof lazy>[0] }) {
+  let page = lazyPages.get(m.id);
+  if (!page) { page = lazy(m.component); lazyPages.set(m.id, page); }
+  return page;
+}
+
 function StandaloneInner() {
   const { user, loading, recovery, signOut } = useAuth();
   const org = useOrg();
@@ -56,7 +64,6 @@ function StandaloneInner() {
   }, [location.pathname, location.hash]);
 
   const available = useMemo(() => resolveModules(MODULE_MANIFESTS, org.modules, org.can), [org.modules, org.can]);
-  const lazyPages = useMemo(() => Object.fromEntries(available.map((m) => [m.id, lazy(m.component)])), [available]);
 
   // dono ou administrador de uma loja sem o módulo ligado: liga e prepara na hora
   const enabling = useRef(false);
@@ -112,7 +119,7 @@ function StandaloneInner() {
       </header>
       <Suspense fallback={<Splash />}>
         <Routes>
-          {available.map((m) => { const Page = lazyPages[m.id]; return <Route key={m.id} path={`${m.route}/*`} element={<Page />} />; })}
+          {available.map((m) => { const Page = pageFor(m); return <Route key={m.id} path={`${m.route}/*`} element={<Page />} />; })}
           <Route path="/pessoas" element={<PeoplePage />} />
           <Route path="/convite" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to={first} replace />} />
