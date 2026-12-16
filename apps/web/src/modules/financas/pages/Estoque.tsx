@@ -623,6 +623,11 @@ export function Estoque({ org, can, version, bump }: PageProps) {
                       <div><p className="fin-muted">{T.produtos.revenueLabel}</p><strong>{formatCents(p.revenue_cents)}</strong></div>
                       <div><p className="fin-muted">{profit < 0 ? T.produtos.lossLabel : T.produtos.profitLabel}</p><Valor direction={profit < 0 ? 'saida' : 'entrada'} cents={Math.abs(profit)} /></div>
                     </div>
+                    {p.sold_count > 0 ? (() => {
+                      const soldCost = allItems.filter((x) => x.product_id === p.product_id && x.status === 'vendido').reduce((s, x) => s + x.cost_cents, 0);
+                      const taxas = p.revenue_cents - soldCost - p.profit_cents;
+                      return <p className="fin-legenda">{T.produtos.breakSold} {formatCents(p.revenue_cents)}, {T.produtos.breakCost} {formatCents(soldCost)}{taxas > 0 ? `, ${T.produtos.breakFees} ${formatCents(taxas)}` : ''}.</p>;
+                    })() : null}
                     {p.avg_days_to_sell !== null ? <p className="fin-legenda">{T.produtos.avgDays} {p.avg_days_to_sell} {T.produtos.days}{p.last_sold_on ? ` · ${T.produtos.lastSold}: ${formatDateBr(p.last_sold_on)}` : ''}</p> : null}
                     {!panel ? (
                       <div className="fin-row">
