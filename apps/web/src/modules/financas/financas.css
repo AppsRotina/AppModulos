@@ -163,3 +163,16 @@ a.fin-btn { text-decoration: none; }
 .fin-detalhes[open] > summary::after { transform: rotate(180deg); }
 .fin-detalhes > summary:focus-visible { outline: 2px solid var(--fin-foco); outline-offset: 2px; border-radius: var(--fin-raio-sm); }
 @media (prefers-reduced-motion: reduce) { .fin-detalhes > summary::after { transition: none; } }
+
+/* gráficos do painel */
+.fin-chart__svg { width: 100%; height: auto; display: block; }
+.fin-chart__eixo { stroke: var(--fin-borda); stroke-width: 1; }
+.fin-chart__a { fill: var(--fin-acao); }
+.fin-chart__b { fill: var(--fin-contorno); }
+.fin-chart__rotulo { font-size: 10px; fill: var(--fin-texto-apoio); font-family: inherit; }
+.fin-chart__legenda { list-style: none; padding: 0; margin: var(--fin-espaco-1) 0 0; display: flex; gap: var(--fin-espaco-2); flex-wrap: wrap; }
+.fin-chart__cor { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; }
+.fin-chart__cor--a { background: var(--fin-acao); }
+.fin-chart__cor--b { background: var(--fin-contorno); }
+.fin-pie__cor { border-radius: 4px; }
+.fin-seg2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fin-espaco-1); }

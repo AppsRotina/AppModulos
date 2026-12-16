@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, House, Landmark, Moon, Package, Receipt, Sun, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BarChart3, ChevronLeft, ChevronRight, House, Landmark, Moon, Package, Receipt, Sun, type LucideIcon } from 'lucide-react';
 import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
@@ -16,13 +16,15 @@ import { Lancamentos } from './pages/Lancamentos';
 import { Estoque } from './pages/Estoque';
 import { Vendas } from './pages/Vendas';
 import { Contas } from './pages/Contas';
+import { Graficos } from './pages/Graficos';
 
-export type TabId = 'inicio' | 'lancamentos' | 'estoque' | 'vendas' | 'contas';
+export type TabId = 'inicio' | 'lancamentos' | 'estoque' | 'vendas' | 'graficos' | 'contas';
 const TABS: { id: TabId; label: string; icon: LucideIcon; perm: string }[] = [
   { id: 'inicio', label: T.tabs.inicio, icon: House, perm: 'financas.transaction.read' },
   { id: 'lancamentos', label: T.tabs.lancamentos, icon: ArrowLeftRight, perm: 'financas.transaction.read' },
   { id: 'estoque', label: T.tabs.estoque, icon: Package, perm: 'financas.stock.read' },
   { id: 'vendas', label: T.tabs.vendas, icon: Receipt, perm: 'financas.sale.read' },
+  { id: 'graficos', label: T.tabs.graficos, icon: BarChart3, perm: 'financas.transaction.read' },
   { id: 'contas', label: T.tabs.contas, icon: Landmark, perm: 'financas.account.read' },
 ];
 
@@ -89,6 +91,7 @@ export default function FinancasPage() {
       case 'estoque': return <Estoque {...common} />;
       case 'vendas': return <Vendas {...common} />;
       case 'contas': return <Contas {...common} />;
+      case 'graficos': return <Graficos {...common} />;
     }
   })();
 

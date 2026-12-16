@@ -127,3 +127,31 @@ describe('estoque por produto', () => {
     for (const bad of ['', '0', '201', '1,5', '-1', 'a', '1000']) expect(parseQuantity(bad)).toBeNull();
   });
 });
+
+import { bucketTransactions, mondayOf } from './financasRules';
+describe('gráficos por dia e semana', () => {
+  it('segunda-feira da semana', () => {
+    expect(mondayOf('2026-12-14')).toBe('2026-12-14'); // segunda
+    expect(mondayOf('2026-12-20')).toBe('2026-12-14'); // domingo
+    expect(mondayOf('2026-12-01')).toBe('2026-11-30'); // terça
+  });
+  it('um balde por dia do mês, com entradas e saídas', () => {
+    const b = bucketTransactions([
+      { occurred_on: '2026-12-02', direction: 'entrada', amount_cents: 500 },
+      { occurred_on: '2026-12-02', direction: 'saida', amount_cents: 200 },
+    ], '2026-12-01', '2027-01-01', 'dia');
+    expect(b.length).toBe(31);
+    expect(b[1]).toMatchObject({ start: '2026-12-02', incomeCents: 500, expenseCents: 200 });
+    expect(b[0].incomeCents).toBe(0);
+  });
+  it('baldes por semana começam na segunda e somam o mês', () => {
+    const b = bucketTransactions([
+      { occurred_on: '2026-12-03', direction: 'entrada', amount_cents: 100 },
+      { occurred_on: '2026-12-10', direction: 'saida', amount_cents: 50 },
+    ], '2026-12-01', '2027-01-01', 'semana');
+    expect(b[0].start).toBe('2026-11-30');
+    expect(b.every((x) => mondayOf(x.start) === x.start)).toBe(true);
+    expect(b.reduce((s, x) => s + x.incomeCents, 0)).toBe(100);
+    expect(b.reduce((s, x) => s + x.expenseCents, 0)).toBe(50);
+  });
+});

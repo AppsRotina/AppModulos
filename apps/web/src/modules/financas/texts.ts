@@ -6,7 +6,26 @@
  */
 export const T = {
   module: { name: 'Finanças', description: 'Contas, lançamentos, estoque e vendas da sua organização.' },
-  tabs: { inicio: 'Início', lancamentos: 'Extrato', estoque: 'Estoque', vendas: 'Vendas', contas: 'Contas' },
+  tabs: { inicio: 'Início', lancamentos: 'Extrato', estoque: 'Estoque', vendas: 'Vendas', graficos: 'Gráficos', contas: 'Contas' },
+  graficos: {
+    title: 'Gráficos',
+    periodAria: 'Período',
+    byDay: 'Por dia',
+    byWeek: 'Por semana',
+    scopeAria: 'Quais dados mostrar',
+    onlyStore: 'Só a loja',
+    both: 'Loja e casa',
+    income: 'Entrou',
+    expense: 'Saiu',
+    left: 'Sobrou no período',
+    barDay: 'Entrou e saiu, dia a dia',
+    barWeek: 'Entrou e saiu, semana a semana',
+    pieTitle: 'Para onde foi o dinheiro',
+    others: 'Outras',
+    noExpense: 'Nenhuma saída neste mês.',
+    emptyTitle: 'Nada para mostrar neste mês',
+    emptyBody: 'Quando houver lançamentos no mês, os gráficos aparecem aqui.',
+  },
   common: {
     loading: 'Carregando seus dados...',
     retry: 'Tentar de novo',

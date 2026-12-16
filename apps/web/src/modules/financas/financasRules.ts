@@ -183,3 +183,44 @@ export function stalledProducts<T extends ProductLike>(products: T[], todayIso: 
     .filter((p) => p.daysStuck >= days)
     .sort((a, b) => b.daysStuck - a.daysStuck);
 }
+
+export type Granularity = 'dia' | 'semana';
+export interface Bucket { label: string; start: string; incomeCents: number; expenseCents: number }
+
+const toUtc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const shortBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Segunda-feira da semana de uma data AAAA-MM-DD. */
+export function mondayOf(iso: string): string {
+  const d = new Date(toUtc(iso));
+  const dow = (d.getUTCDay() + 6) % 7; // 0 = segunda
+  return fromUtc(toUtc(iso) - dow * 86_400_000);
+}
+
+/**
+ * Agrupa lançamentos do mês por dia ou por semana (semana começa na segunda).
+ * Cada balde tem a soma de entradas e de saídas. Dias/semanas sem movimento saem zerados,
+ * para o gráfico não pular datas.
+ */
+export function bucketTransactions(
+  rows: readonly { occurred_on: string; direction: Direction; amount_cents: number }[],
+  monthFrom: string,
+  monthTo: string,
+  gran: Granularity,
+): Bucket[] {
+  const startKeys: string[] = [];
+  const first = gran === 'semana' ? mondayOf(monthFrom) : monthFrom;
+  for (let t = toUtc(first); t < toUtc(monthTo); t += gran === 'semana' ? 7 * 86_400_000 : 86_400_000) {
+    startKeys.push(fromUtc(t));
+  }
+  const map = new Map<string, Bucket>(startKeys.map((s) => [s, { label: shortBr(s), start: s, incomeCents: 0, expenseCents: 0 }]));
+  for (const r of rows) {
+    const key = gran === 'semana' ? mondayOf(r.occurred_on) : r.occurred_on;
+    const b = map.get(key);
+    if (!b) continue;
+    if (r.direction === 'entrada') b.incomeCents += r.amount_cents;
+    else b.expenseCents += r.amount_cents;
+  }
+  return startKeys.map((s) => map.get(s) as Bucket);
+}
