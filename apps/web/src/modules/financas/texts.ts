@@ -333,6 +333,8 @@ export const T = {
     accBank: 'Banco (opcional)',
     accKind: 'Tipo',
     accInitial: 'Saldo inicial',
+    spentTitle: 'Gasto por categoria neste mês',
+    spentNone: 'Nenhum gasto por categoria neste mês.',
     accBankNow: 'Saldo que o banco mostra hoje',
     accBankHint: 'Digite o valor que aparece no app do banco. O app ajusta o saldo inicial sozinho.',
     accSave: 'Criar conta e começar a usar',

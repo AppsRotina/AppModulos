@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Archive, ArchiveRestore, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Account, type Category, type FeeRule } from '../api';
+import { nextMonthStart } from '../dates';
+import { expensesByCategory } from '../financasRules';
+import { PieChart } from '../charts';
 import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } from '../money';
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
@@ -11,11 +14,12 @@ import { CasaCard } from './CasaCard';
 type Panel = 'conta' | 'categoria' | 'taxa' | null;
 const KINDS = ['corrente', 'poupanca', 'carteira', 'cartao', 'investimento'] as const;
 
-export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, homeShare }: PageProps) {
+export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, homeShare, month }: PageProps) {
   const { user } = useAuth();
   const accounts = useLoad(() => api.accounts(org), [org, version]);
   const balances = useLoad(() => api.balances(org), [org, version]);
   const cats = useLoad(() => api.categories(org), [org, version]);
+  const monthTx = useLoad(() => api.transactions(org, month, nextMonthStart(month)), [org, month, version]);
   const fees = useLoad(() => (can('financas.fee.read') ? api.fees(org) : Promise.resolve({ data: [] as FeeRule[], error: null as null })), [org, version]);
 
   const [panel, setPanel] = useState<Panel>(null);
@@ -375,6 +379,34 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
           <h2>{T.contas.categories}</h2>
           {can('financas.category.create') && !panel ? <Botao icon={Plus} onClick={() => { setCat({ name: '', direction: 'saida', nature: 'variavel' }); openPanel('categoria'); }}>{T.contas.openCategory}</Botao> : null}
         </div>
+        {(() => {
+          const names = new Map((cats.data ?? []).map((c) => [c.id, c.name]));
+          // retirada dos sócios é dinheiro indo para a casa, não gasto
+          const spent = expensesByCategory((monthTx.data ?? []).map((r) => ({ ...r, category: r.category_id ? names.get(r.category_id) ?? null : null }))).filter((s) => s.category !== 'Retirada dos sócios');
+          if (spent.length === 0) return <p className="fin-muted">{T.contas.spentNone}</p>;
+          const max = Math.max(1, ...spent.map((s) => s.totalCents));
+          const total = spent.reduce((s, x) => s + x.totalCents, 0);
+          const top = spent.slice(0, 6);
+          const rest = spent.slice(6).reduce((s, x) => s + x.totalCents, 0);
+          const parts = [...top.map((x) => ({ name: x.category, value: x.totalCents })), ...(rest > 0 ? [{ name: T.graficos.others, value: rest }] : [])];
+          return (
+            <div className="fin-stack">
+              <h3 className="fin-muted">{T.contas.spentTitle}: {formatCents(total)}</h3>
+              <PieChart parts={parts} ariaLabel={T.contas.spentTitle} format={formatCents} />
+              <ul className="fin-lista">
+                {spent.map((s) => (
+                  <li key={s.category} className="fin-item">
+                    <div className="fin-item__topo">
+                      <span className="fin-item__nome">{s.category}</span>
+                      <strong>{formatCents(s.totalCents)}</strong>
+                    </div>
+                    <div className="fin-barra" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round((100 * s.totalCents) / max))}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
         {(['saida', 'entrada'] as const).map((d) => (
           <div key={d} className="fin-stack">
             <strong>{d === 'saida' ? T.contas.saidas : T.contas.entradas}</strong>
