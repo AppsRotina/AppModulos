@@ -115,6 +115,9 @@ extrato (OFX/CSV), Open Finance e lançamentos recorrentes.
 - Corrigir o custo de uma unidade em estoque acerta a saída da compra na conta.
 - Sem permissões novas: usa `financas.stock.*`.
 
+## 10c. Excluir compra devolve o dinheiro (migração 20261212000001)
+Gatilho BEFORE DELETE em `financas_stock_items`: ao excluir uma unidade em estoque, o lançamento de compra dela (`source = 'estoque'`) é removido junto. Itens vendidos ou trocados continuam protegidos pela política de RLS.
+
 ## 11. Decisão de design: cor de destaque
 
 A cor de ação do design system (rosa `#ee108c`, contraste de 4,1:1 com texto branco) foi trocada, a pedido, por verde-azulado `#0f766e` (5,5:1), com `#115e59` no estado pressionado e `#5eead4` no tema escuro. Os tokens passaram de `rosa*` para `destaque*` (`--fin-destaque`, `--fin-destaque-claro`, `--fin-destaque-palido`). Isso foge do manual da marca "Descomplicando Sites" e vale só dentro do módulo. Para voltar ao rosa, basta trocar os valores em `theme/tokens.ts` e `theme/tokens.css`.

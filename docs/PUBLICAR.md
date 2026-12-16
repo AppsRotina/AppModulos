@@ -34,19 +34,22 @@ No painel do seu projeto no Supabase:
 | 5 | `2d-telegram.sql` |
 | 6 | `3-app.sql` |
 | 7 | `4-produtos.sql` |
+| 8 | `5-excluir-compra.sql` |
 
 5. **Confira:** rode `select count(*) from public.permissions where module = 'financas';`. O resultado tem que ser **24**.
 
 Se algum arquivo der erro, **pare nele e me mande só a mensagem em vermelho** (sem senhas). Não pule para o próximo. Se um arquivo deu erro, o Supabase desfaz o que ele fez, então dá para rodar o mesmo arquivo de novo depois do ajuste. Só não rode duas vezes um arquivo que já deu **Success**.
 
-Testei esses sete arquivos, na ordem, num banco vazio, sem nenhum erro.
+Testei esses oito arquivos, na ordem, num banco vazio, sem nenhum erro.
 
 > **Alternativa pelo terminal** (se preferir): `npx supabase login`, `npx supabase link --project-ref SEU_PROJECT_REF` e `npx supabase db push`. Faz o mesmo. Se usar o terminal, não rode os arquivos do SQL Editor.
 >
 > Os arquivos são gerados por `node scripts/build-cloud-sql.mjs` a partir das migrações. Se algo mudar no banco, eu gero de novo.
 
-### Já criou o projeto antes (partes 1 a 3 rodadas)? Rode só a parte 4
+### Já criou o projeto antes? Rode só as partes que faltam
 A parte 4 (`4-produtos.sql`) traz o **cadastro de produtos, a quantidade, a edição, o aviso de estoque mínimo e o resumo por produto**. Se o seu projeto já tem as partes 1 a 3, abra o **SQL Editor**, cole **só o `4-produtos.sql`** e toque em **Run**. Não rode as outras de novo. Seus dados continuam: os produtos são criados sozinhos a partir dos nomes que você já cadastrou. Depois de rodar, publique o app de novo na Vercel (a tela nova só funciona com a parte 4 aplicada).
+
+A parte 5 (`5-excluir-compra.sql`) faz com que **excluir uma compra do estoque também tire o gasto da conta**. Rode-a depois da parte 4, uma vez só.
 
 ## Passo 3. Ajustar o login (você, no painel do Supabase)
 Em **Authentication**:

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- APP FINANÇAS, parte 2d-telegram: Bot do Telegram (tabelas e funções)
 -- Gerado por scripts/build-cloud-sql.mjs. Cole TUDO no SQL Editor do Supabase e toque em Run.
--- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3 e 4, uma vez cada, num projeto NOVO e vazio. Projeto que já tem as partes até a 3: rode só a 4.
+-- Rode as partes na ordem: 1, 2a, 2b, 2c, 2d, 3, 4 e 5, uma vez cada, num projeto NOVO e vazio. Projeto que já tem algumas partes: rode só as que faltam, na ordem.
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------

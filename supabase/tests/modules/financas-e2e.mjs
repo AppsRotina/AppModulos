@@ -443,6 +443,22 @@ await call(`/rest/v1/financas_stock_items?id=eq.${one.id}`, { method: "PATCH", t
 check("custo zerado remove a saída da compra", (await rows(await call(`/rest/v1/financas_transactions?stock_item_id=eq.${one.id}&select=id`, { token: owner.token }))).length === 0);
 check("leitor não edita unidade", (await call(`/rest/v1/financas_stock_items?id=eq.${one.id}`, { method: "PATCH", token: viewer.token, body: { cost_cents: 1 }, prefer: "return=representation" }).then(rows)).length === 0);
 
+console.log("\nCenário 10c: excluir compra lançada errada devolve o dinheiro à conta");
+const balanceOf = async () => (await rows(await call(`/rest/v1/financas_v_account_balances?organization_id=eq.${orgId}&select=balance_cents`, { token: owner.token }))).reduce((s, b) => s + b.balance_cents, 0);
+const before = await balanceOf();
+const wrongId = await json(await rpc("financas_add_stock", { _organization_id: orgId, _name: "Compra errada", _cost_cents: 7777, _acquired_on: "2026-12-08", _pay: true }, owner.token));
+check("a compra errada tirou R$ 77,77 da conta", (await balanceOf()) === before - 7777);
+r = await call(`/rest/v1/financas_stock_items?id=eq.${wrongId}`, { method: "DELETE", token: member.token, prefer: "return=representation" });
+check("membro não exclui item (só quem tem permissão de excluir)", (await rows(r)).length === 0 && (await balanceOf()) === before - 7777);
+r = await call(`/rest/v1/financas_stock_items?id=eq.${wrongId}`, { method: "DELETE", token: owner.token, prefer: "return=representation" });
+check("proprietário exclui a compra errada", r.status === 200 && (await rows(r)).length === 1, `status ${r.status}`);
+check("o gasto sai junto e o saldo volta ao que era", (await balanceOf()) === before && (await rows(await call(`/rest/v1/financas_transactions?description=eq.${encodeURIComponent("Compra: Compra errada")}&select=id`, { token: owner.token }))).length === 0);
+const soldBuy = await json(await rpc("financas_add_stock", { _organization_id: orgId, _name: "Compra já vendida", _cost_cents: 3000, _acquired_on: "2026-12-08", _pay: true }, owner.token));
+await rpc("financas_register_sale", { _organization_id: orgId, _stock_item_id: soldBuy, _price_cents: 5000, _sold_on: "2026-12-09", _payment_method: "pix" }, owner.token);
+const mid = await balanceOf();
+r = await call(`/rest/v1/financas_stock_items?id=eq.${soldBuy}`, { method: "DELETE", token: owner.token, prefer: "return=representation" });
+check("item já vendido não pode ser excluído e o saldo não muda", (await rows(r)).length === 0 && (await balanceOf()) === mid);
+
 console.log("\nCenário 11: módulo desligado de novo");
 r = await rpc("set_organization_module", { _organization_id: orgId, _module_key: "financas", _enabled: false }, owner.token);
 check("proprietário desativa o módulo", r.status === 204 || r.status === 200, `status ${r.status}`);

@@ -4,7 +4,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Tx } from '../api';
 import { nextMonthStart, todayIso } from '../dates';
 import { validateTransactionDraft, type FieldErrors, type TransactionDraft } from '../financasRules';
-import { formatCents, type Direction } from '../money';
+import { formatCents, parseMoneyToCents, type Direction } from '../money';
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso, Valor } from '../ui';
 import type { PageProps } from './types';
@@ -26,6 +26,9 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Tx | null>(null);
+  const [fix, setFix] = useState<{ tx: Tx; value: string; error: string | null } | null>(null);
+  const [confirmBuy, setConfirmBuy] = useState<Tx | null>(null);
+  const [confirmSale, setConfirmSale] = useState<Tx | null>(null);
 
   const activeAccounts = (accounts.data ?? []).filter((a) => a.active);
   const defaultAccount = activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? '';
@@ -47,7 +50,11 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const canCreate = can('financas.transaction.create');
   const canUpdate = can('financas.transaction.update');
   const canDelete = can('financas.transaction.delete');
-  const linked = (r: Tx) => r.sale_id !== null || r.stock_item_id !== null;
+  const canFixBuy = can('financas.stock.update');
+  const canDelBuy = can('financas.stock.delete');
+  const canUndoSale = can('financas.sale.delete');
+  const linked = (r: Tx) => r.sale_id !== null || r.stock_item_id !== null || r.source === 'troca';
+  const centsToInput = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
 
   const close = () => { setForm(null); setEditing(null); setErrors({}); setFormError(null); };
   const openNew = () => { setDone(null); setEditing(null); setErrors({}); setFormError(null); setForm(emptyDraft(defaultAccount)); };
@@ -99,6 +106,40 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
     setDone(T.lanc.deleted);
     tx.reload();
     bump();
+  };
+
+  const afterChange = (msg: string) => { setDone(msg); setFix(null); setConfirmBuy(null); setConfirmSale(null); tx.reload(); bump(); };
+
+  const saveFix = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!fix || !fix.tx.stock_item_id) return;
+    const cents = parseMoneyToCents(fix.value);
+    if (cents === null || cents <= 0) { setFix({ ...fix, error: T.errors.amount }); return; }
+    setSaving(true); setFormError(null);
+    const res = await api.updateStock(fix.tx.stock_item_id, { cost_cents: cents });
+    setSaving(false);
+    if (res.error !== null) { setFormError(res.error); return; }
+    if (res.data.length === 0) { setFormError(T.lanc.itemSold); return; }
+    afterChange(T.lanc.fixDone);
+  };
+
+  const deleteBuy = async () => {
+    if (!confirmBuy?.stock_item_id) return;
+    setSaving(true); setFormError(null);
+    const res = await api.deleteStock(confirmBuy.stock_item_id);
+    setSaving(false);
+    if (res.error !== null) { setConfirmBuy(null); setFormError(res.error); return; }
+    if (res.data.length === 0) { setConfirmBuy(null); setFormError(T.lanc.itemSold); return; }
+    afterChange(T.lanc.buyDeleted);
+  };
+
+  const undoSale = async () => {
+    if (!confirmSale?.sale_id) return;
+    setSaving(true); setFormError(null);
+    const res = await api.undoSale(org, confirmSale.sale_id);
+    setSaving(false);
+    if (res.error !== null) { setConfirmSale(null); setFormError(res.error); return; }
+    afterChange(T.lanc.saleUndone);
   };
 
   const direction = form?.direction as Direction | '' | undefined;
@@ -179,7 +220,7 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
                   {r.occurred_on.split('-').reverse().join('/')} · {accName.get(r.account_id) ?? ''}
                   {r.category_id ? ` · ${catName.get(r.category_id) ?? ''}` : ''}
                 </span>
-                {linked(r) ? <span className="fin-legenda">{r.sale_id ? T.lanc.fromSale : T.lanc.fromStock}</span> : null}
+                {linked(r) ? <span className="fin-legenda">{r.sale_id ? T.lanc.fromSale : r.source === 'troca' ? T.lanc.fromTrade : T.lanc.fromStock}</span> : null}
                 {confirmDelete?.id === r.id ? (
                   <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmDelete}>
                     <p>{T.lanc.confirmDelete} ({formatCents(r.amount_cents)})</p>
@@ -188,11 +229,46 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
                       <Botao onClick={() => setConfirmDelete(null)}>{T.lanc.confirmNo}</Botao>
                     </div>
                   </div>
-                ) : !linked(r) && !form ? (
-                  <div className="fin-row">
-                    {canUpdate ? <Botao icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
-                    {canDelete ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
+                ) : confirmBuy?.id === r.id ? (
+                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmBuy}>
+                    <p>{T.lanc.confirmBuy} ({formatCents(r.amount_cents)})</p>
+                    <div className="fin-row">
+                      <Botao onClick={deleteBuy} disabled={saving}>{T.lanc.buyYes}</Botao>
+                      <Botao onClick={() => setConfirmBuy(null)}>{T.lanc.buyNo}</Botao>
+                    </div>
                   </div>
+                ) : confirmSale?.id === r.id ? (
+                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmUndo}>
+                    <p>{T.lanc.confirmUndo}</p>
+                    <div className="fin-row">
+                      <Botao onClick={undoSale} disabled={saving}>{T.lanc.undoYes}</Botao>
+                      <Botao onClick={() => setConfirmSale(null)}>{T.lanc.confirmNo}</Botao>
+                    </div>
+                  </div>
+                ) : fix?.tx.id === r.id ? (
+                  <form className="fin-stack" onSubmit={saveFix} noValidate>
+                    <Campo label={T.lanc.fixLabel} hint={T.lanc.fixHint} error={fix.error ?? undefined}>
+                      {(p) => <input {...p} inputMode="decimal" autoComplete="off" autoFocus value={fix.value} onChange={(e) => setFix({ ...fix, value: e.target.value, error: null })} />}
+                    </Campo>
+                    <div className="fin-row">
+                      <Botao variant="principal" type="submit" disabled={saving}>{T.lanc.fixSave}</Botao>
+                      <Botao onClick={() => setFix(null)} disabled={saving}>{T.common.cancel}</Botao>
+                    </div>
+                  </form>
+                ) : !form && !fix && !confirmDelete ? (
+                  !linked(r) ? (
+                    <div className="fin-row">
+                      {canUpdate ? <Botao icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
+                      {canDelete ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
+                    </div>
+                  ) : r.stock_item_id && r.source === 'estoque' ? (
+                    <div className="fin-row">
+                      {canFixBuy ? <Botao icon={Pencil} onClick={() => { setDone(null); setFormError(null); setFix({ tx: r, value: centsToInput(r.amount_cents), error: null }); }}>{T.lanc.fixOpen}</Botao> : null}
+                      {canDelBuy ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmBuy(r); }}>{T.lanc.buyDelete}</Botao> : null}
+                    </div>
+                  ) : r.sale_id && canUndoSale ? (
+                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmSale(r); }}>{T.lanc.undoSale}</Botao></div>
+                  ) : null
                 ) : null}
               </li>
             ))}
