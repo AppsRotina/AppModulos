@@ -49,9 +49,9 @@ export const T = {
   },
   inicio: {
     title: 'Seu dinheiro hoje',
-    balance: 'Disponível em conta',
-    investedLabel: 'Investido em estoque',
-    totalLabel: 'Disponível + investido',
+    balance: 'Disponível para gastar',
+    investedLabel: 'Preso nos produtos (estoque)',
+    totalLabel: 'Tudo junto (disponível + produtos)',
     income: 'Entrou no mês',
     expense: 'Saiu no mês',
     byCategory: 'Para onde foi o dinheiro',
