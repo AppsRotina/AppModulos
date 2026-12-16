@@ -124,7 +124,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
     setSaving(true); setFormError(null);
     const res = await api.addStockMany({
       _organization_id: org, _name: name, _quantity: qty, _cost_cents: buyCost,
-      _identifier: qty === 1 ? buy.identifier.trim() || null : null,
+      _identifier: null,
       _asking_cents: asking, _acquired_on: buy.date, _acquired_from: buy.from.trim() || null,
       _pay: buy.pay && buyCost > 0, _account_id: buy.account || null,
     });
@@ -291,7 +291,7 @@ export function Estoque({ org, can, version, bump }: PageProps) {
   const renderUnit = (i: StockItem) => (
     <li key={i.id} className="fin-item">
       <div className="fin-item__topo">
-        <span className="fin-item__nome">{i.identifier ?? formatDateBr(i.acquired_on)}</span>
+        <span className="fin-item__nome">{formatDateBr(i.acquired_on)}</span>
         <span className="fin-legenda">{i.status === 'vendido' ? T.estoque.sold : i.status === 'trocado' ? T.troca.traded : `${Math.max(0, daysBetween(i.acquired_on, today))} ${T.estoque.daysIn}`}</span>
       </div>
       {i.acquired_via === 'troca' ? <span className="fin-legenda">{T.troca.via}</span> : null}
@@ -375,9 +375,6 @@ export function Estoque({ org, can, version, bump }: PageProps) {
               <Campo label={T.estoque.date} error={buyErr.date}>{(p) => <input {...p} type="date" value={buy.date} onChange={(e) => setBuy({ ...buy, date: e.target.value })} />}</Campo>
               <Campo label={T.estoque.asking} error={buyErr.asking}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={buy.asking} onChange={(e) => setBuy({ ...buy, asking: e.target.value })} />}</Campo>
             </div>
-            {qty !== null && qty > 1 ? <p className="fin-legenda">{T.produtos.identifierOff}</p> : (
-              <Campo label={T.estoque.identifier}>{(p) => <input {...p} maxLength={60} value={buy.identifier} onChange={(e) => setBuy({ ...buy, identifier: e.target.value })} />}</Campo>
-            )}
             <Campo label={T.estoque.from}>{(p) => <input {...p} maxLength={120} value={buy.from} onChange={(e) => setBuy({ ...buy, from: e.target.value })} />}</Campo>
             {qty !== null && buyCost !== null && buyCost > 0 ? <p aria-live="polite"><strong>{T.produtos.buyTotal}: </strong>{qty} × {formatCents(buyCost)} = {formatCents(qty * buyCost)}</p> : null}
             {can('financas.transaction.create') ? (

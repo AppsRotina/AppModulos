@@ -70,7 +70,7 @@ export function TrocaForm({ org, stock, accounts, defaultAccount, initialOutId, 
     const res = await api.registerTrade({
       _organization_id: org,
       _out_item_ids: outIds,
-      _in_items: ins.map((r, i) => ({ name: r.name.trim(), identifier: r.identifier.trim() || null, ref_value_cents: refValues[i] ?? 0 })),
+      _in_items: ins.map((r, i) => ({ name: r.name.trim(), identifier: null, ref_value_cents: refValues[i] ?? 0 })),
       _cash_cents: signedCash,
       _traded_on: date,
       _customer: customer.trim() || null,
@@ -112,9 +112,6 @@ export function TrocaForm({ org, stock, accounts, defaultAccount, initialOutId, 
               <div className="fin-grid2">
                 <Campo label={T.troca.refValue} error={idx === 0 ? errs.value : undefined}>
                   {(p) => <input {...p} inputMode="decimal" autoComplete="off" value={r.value} onChange={(e) => setIns(ins.map((x) => (x.key === r.key ? { ...x, value: e.target.value } : x)))} />}
-                </Campo>
-                <Campo label={T.troca.identifier}>
-                  {(p) => <input {...p} maxLength={60} value={r.identifier} onChange={(e) => setIns(ins.map((x) => (x.key === r.key ? { ...x, identifier: e.target.value } : x)))} />}
                 </Campo>
               </div>
               {ins.length > 1 ? <div className="fin-row"><Botao icon={X} onClick={() => setIns(ins.filter((x) => x.key !== r.key))}>{T.troca.removeIn}</Botao></div> : null}

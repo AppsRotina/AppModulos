@@ -166,7 +166,7 @@ export const T = {
     hideBuys: 'Esconder compras recentes',
     quantity: 'Quantidade',
     quantityErr: 'Digite a quantidade, de 1 a 200.',
-    quantityHint: 'Quantos iguais você comprou. Com IMEI, use 1.',
+    quantityHint: 'Quantos iguais você comprou.',
     costEach: 'Quanto você pagou em cada um',
     qtyNow: 'Quantidade em estoque',
     qtyHint: 'Aumente para somar unidades. Diminua para tirar as mais recentes.',
