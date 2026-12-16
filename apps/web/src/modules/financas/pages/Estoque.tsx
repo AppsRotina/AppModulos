@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeftRight, Pencil, Plus, ShoppingCart, Tag, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Pencil, Plus, ShoppingCart, Tag, Trash2 } from 'lucide-react';
 import { api, useLoad, type FeeRule, type ProductSummary, type StockItem } from '../api';
 import { daysBetween, formatDateBr, isValidIsoDate, todayIso } from '../dates';
 import { addMonthsIso, lowStock, PAYMENT_METHODS, parseQuantity, profitOf, splitInstallments, stalledProducts } from '../financasRules';
@@ -296,10 +296,10 @@ export function Estoque({ org, can, version, bump }: PageProps) {
         </div>
       ) : i.status === 'em_estoque' && !panel ? (
         <div className="fin-row">
-          {can('financas.sale.create') ? <Botao onClick={() => openSell(i)}>{T.estoque.sell}</Botao> : null}
-          {can('financas.sale.create') && can('financas.stock.create') ? <Botao onClick={() => openTrade(i)}>{T.troca.open}</Botao> : null}
-          {can('financas.stock.update') ? <Botao icon={Pencil} onClick={() => openEditItem(i)}>{T.produtos.editItem}</Botao> : null}
-          {can('financas.stock.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(i); }}>{T.estoque.delete}</Botao> : null}
+          {can('financas.sale.create') ? <Botao iconOnly icon={Tag} onClick={() => openSell(i)}>{T.estoque.sell}</Botao> : null}
+          {can('financas.sale.create') && can('financas.stock.create') ? <Botao iconOnly icon={ArrowLeftRight} onClick={() => openTrade(i)}>{T.troca.open}</Botao> : null}
+          {can('financas.stock.update') ? <Botao iconOnly icon={Pencil} onClick={() => openEditItem(i)}>{T.produtos.editItem}</Botao> : null}
+          {can('financas.stock.delete') ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(i); }}>{T.estoque.delete}</Botao> : null}
         </div>
       ) : null}
     </li>
@@ -626,9 +626,9 @@ export function Estoque({ org, can, version, bump }: PageProps) {
                     {p.avg_days_to_sell !== null ? <p className="fin-legenda">{T.produtos.avgDays} {p.avg_days_to_sell} {T.produtos.days}{p.last_sold_on ? ` · ${T.produtos.lastSold}: ${formatDateBr(p.last_sold_on)}` : ''}</p> : null}
                     {!panel ? (
                       <div className="fin-row">
-                        {can('financas.stock.create') ? <Botao icon={ShoppingCart} onClick={() => openBuy(p.product_id)}>{T.produtos.buyMore}</Botao> : null}
-                        {can('financas.stock.update') ? <Botao icon={Pencil} onClick={() => openProduct(p)}>{T.produtos.editItem}</Botao> : null}
-                        {units.length > 0 || p.units_total > 0 ? <Botao onClick={() => setOpen(isOpen ? null : p.product_id)} aria-expanded={isOpen}>{isOpen ? T.produtos.hideUnits : T.produtos.showUnits}</Botao> : null}
+                        {can('financas.stock.create') ? <Botao iconOnly icon={ShoppingCart} onClick={() => openBuy(p.product_id)}>{T.produtos.buyMore}</Botao> : null}
+                        {can('financas.stock.update') ? <Botao iconOnly icon={Pencil} onClick={() => openProduct(p)}>{T.produtos.editItem}</Botao> : null}
+                        {units.length > 0 || p.units_total > 0 ? <Botao iconOnly icon={isOpen ? ChevronUp : ChevronDown} onClick={() => setOpen(isOpen ? null : p.product_id)} aria-expanded={isOpen}>{isOpen ? T.produtos.hideUnits : T.produtos.showUnits}</Botao> : null}
                       </div>
                     ) : null}
                     {isOpen ? (units.length === 0 ? <p className="fin-muted">{T.estoque.allSoldBody}</p> : <ul className="fin-lista">{units.map(renderUnit)}</ul>) : null}

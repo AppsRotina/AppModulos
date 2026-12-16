@@ -150,7 +150,7 @@ export function Vendas({ org, can, version, bump }: PageProps) {
                         </div>
                       </div>
                     ) : can('financas.sale.delete') ? (
-                      <div className="fin-row"><Botao icon={Undo2} onClick={() => { setDone(null); setError(null); setConfirm(`${r.kind}-${r.id}`); }}>{r.kind === 'venda' ? T.vendas.undo : T.troca.undo}</Botao></div>
+                      <div className="fin-row"><Botao iconOnly icon={Undo2} onClick={() => { setDone(null); setError(null); setConfirm(`${r.kind}-${r.id}`); }}>{r.kind === 'venda' ? T.vendas.undo : T.troca.undo}</Botao></div>
                     ) : null}
                   </li>
                 ))}

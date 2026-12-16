@@ -11,8 +11,17 @@ export function Icon({ icon: I, size = 24 }: { icon: LucideIcon; size?: number }
 
 /** Botão do design system. Principal: cor de destaque cheia (um por tela). Secundário: só contorno. */
 export function Botao({
-  variant = 'secundario', icon, children, ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'principal' | 'secundario'; icon?: LucideIcon }) {
+  variant = 'secundario', icon, iconOnly, children, ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'principal' | 'secundario'; icon?: LucideIcon; iconOnly?: boolean }) {
+  // só ícone: o texto vira nome acessível e dica (quem usa leitor de tela ou segura o dedo vê o nome)
+  if (iconOnly && icon) {
+    const label = typeof children === 'string' ? children : undefined;
+    return (
+      <button type="button" aria-label={label} title={label} {...rest} className={`fin-btn fin-btn--${variant} fin-btn--icone ${rest.className ?? ''}`}>
+        <Icon icon={icon} size={20} />
+      </button>
+    );
+  }
   return (
     <button type="button" {...rest} className={`fin-btn fin-btn--${variant} ${rest.className ?? ''}`}>
       {icon ? <Icon icon={icon} size={20} /> : null}

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Tx } from '../api';
 import { nextMonthStart, todayIso } from '../dates';
@@ -258,16 +258,16 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
                 ) : !form && !fix && !confirmDelete ? (
                   !linked(r) ? (
                     <div className="fin-row">
-                      {canUpdate ? <Botao icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
-                      {canDelete ? <Botao icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
+                      {canUpdate ? <Botao iconOnly icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
+                      {canDelete ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
                     </div>
                   ) : r.stock_item_id && r.source === 'estoque' ? (
                     <div className="fin-row">
-                      {canFixBuy ? <Botao icon={Pencil} onClick={() => { setDone(null); setFormError(null); setFix({ tx: r, value: centsToInput(r.amount_cents), error: null }); }}>{T.lanc.fixOpen}</Botao> : null}
-                      {canDelBuy ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmBuy(r); }}>{T.lanc.buyDelete}</Botao> : null}
+                      {canFixBuy ? <Botao iconOnly icon={Pencil} onClick={() => { setDone(null); setFormError(null); setFix({ tx: r, value: centsToInput(r.amount_cents), error: null }); }}>{T.lanc.fixOpen}</Botao> : null}
+                      {canDelBuy ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmBuy(r); }}>{T.lanc.buyDelete}</Botao> : null}
                     </div>
                   ) : r.sale_id && canUndoSale ? (
-                    <div className="fin-row"><Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmSale(r); }}>{T.lanc.undoSale}</Botao></div>
+                    <div className="fin-row"><Botao iconOnly icon={Undo2} onClick={() => { setDone(null); setFormError(null); setConfirmSale(r); }}>{T.lanc.undoSale}</Botao></div>
                   ) : null
                 ) : null}
               </li>

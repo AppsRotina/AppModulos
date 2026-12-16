@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Copy, MessageCircle, Trash2 } from 'lucide-react';
+import { Copy, MessageCircle, UserMinus, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../org/OrgProvider';
@@ -116,7 +116,7 @@ export default function PeoplePage() {
                             </select>}
                           </Campo>
                         ) : null}
-                        {canRemove ? <div className="fin-row"><Botao icon={Trash2} onClick={() => { setNote(null); setConfirmRemove(m.user_id); }}>Remover da loja</Botao></div> : null}
+                        {canRemove ? <div className="fin-row"><Botao iconOnly icon={UserMinus} onClick={() => { setNote(null); setConfirmRemove(m.user_id); }}>Remover da loja</Botao></div> : null}
                       </div>
                     )
                   ) : null}
@@ -150,7 +150,7 @@ export default function PeoplePage() {
             {(invites.data ?? []).length > 0 ? (
               <>
                 <h2>Convites esperando</h2>
-                <ul className="fin-lista">{(invites.data ?? []).map((i) => <li key={i.id} className="fin-item"><div className="fin-item__topo"><span className="fin-item__nome">{i.email}</span>{canRevoke ? <Botao icon={Trash2} onClick={() => revokeInvite(i.id)}>Cancelar convite</Botao> : null}</div></li>)}</ul>
+                <ul className="fin-lista">{(invites.data ?? []).map((i) => <li key={i.id} className="fin-item"><div className="fin-item__topo"><span className="fin-item__nome">{i.email}</span>{canRevoke ? <Botao iconOnly icon={X} onClick={() => revokeInvite(i.id)}>Cancelar convite</Botao> : null}</div></li>)}</ul>
               </>
             ) : null}
           </Card>

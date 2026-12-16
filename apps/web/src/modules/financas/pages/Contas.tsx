@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil, Plus, Send, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Account, type Category, type FeeRule } from '../api';
 import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } from '../money';
@@ -255,9 +255,9 @@ export function Contas({ org, can, version, bump }: PageProps) {
                 </div>
               ) : !panel ? (
                 <div className="fin-row">
-                  {can('financas.account.update') ? <Botao icon={Pencil} onClick={() => openEditAcc(a)}>{T.common.edit}</Botao> : null}
-                  {can('financas.account.update') && !a.is_default ? <Botao onClick={() => toggleArchive(a.id, a.active)}>{a.active ? T.contas.archive : T.contas.unarchive}</Botao> : null}
-                  {can('financas.account.delete') && !a.is_default ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmAcc(a); }}>{T.common.delete}</Botao> : null}
+                  {can('financas.account.update') ? <Botao iconOnly icon={Pencil} onClick={() => openEditAcc(a)}>{T.common.edit}</Botao> : null}
+                  {can('financas.account.update') && !a.is_default ? <Botao iconOnly icon={a.active ? Archive : ArchiveRestore} onClick={() => toggleArchive(a.id, a.active)}>{a.active ? T.contas.archive : T.contas.unarchive}</Botao> : null}
+                  {can('financas.account.delete') && !a.is_default ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmAcc(a); }}>{T.common.delete}</Botao> : null}
                 </div>
               ) : null}
             </li>
@@ -318,8 +318,8 @@ export function Contas({ org, can, version, bump }: PageProps) {
                     </div>
                   ) : !panel ? (
                     <div className="fin-row">
-                      {can('financas.fee.update') ? <Botao icon={Pencil} onClick={() => openEditFee(f)}>{T.common.edit}</Botao> : null}
-                      {can('financas.fee.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmFee(f); }}>{T.common.delete}</Botao> : null}
+                      {can('financas.fee.update') ? <Botao iconOnly icon={Pencil} onClick={() => openEditFee(f)}>{T.common.edit}</Botao> : null}
+                      {can('financas.fee.delete') ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmFee(f); }}>{T.common.delete}</Botao> : null}
                     </div>
                   ) : null}
                 </li>
@@ -377,8 +377,8 @@ export function Contas({ org, can, version, bump }: PageProps) {
                     </div>
                   ) : !panel ? (
                     <div className="fin-row">
-                      {can('financas.category.update') ? <Botao icon={Pencil} onClick={() => openEditCat(c)}>{T.common.edit}</Botao> : null}
-                      {can('financas.category.delete') ? <Botao icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmDelete(c); }}>{T.common.delete}</Botao> : null}
+                      {can('financas.category.update') ? <Botao iconOnly icon={Pencil} onClick={() => openEditCat(c)}>{T.common.edit}</Botao> : null}
+                      {can('financas.category.delete') ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmDelete(c); }}>{T.common.delete}</Botao> : null}
                     </div>
                   ) : null}
                 </li>

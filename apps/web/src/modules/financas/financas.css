@@ -24,6 +24,7 @@
 .fin-btn--secundario { background: transparent; color: var(--fin-contorno); border-color: var(--fin-contorno); }
 .fin-btn--secundario:hover:not(:disabled), .fin-btn--secundario:active:not(:disabled) { background: var(--fin-realce); }
 .fin-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.fin-btn--icone { width: var(--fin-toque); padding: 0; flex: none; }
 .fin-btn--bloco { width: 100%; }
 
 /* card */
