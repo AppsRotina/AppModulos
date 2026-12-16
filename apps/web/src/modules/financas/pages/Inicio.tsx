@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { api, useLoad, type Installment, type ProductSummary, type SaleProfit, type StockItem } from '../api';
+import { api, useLoad, type AccountBalance, type Installment, type ProductSummary, type SaleProfit, type StockItem } from '../api';
 import { nextMonthStart, todayIso } from '../dates';
 import { expensesByCategory, lowStock, stalledProducts, totalsOf } from '../financasRules';
 import { formatCents } from '../money';
@@ -7,7 +7,8 @@ import { T } from '../texts';
 import { Botao, Card, Dica, Estado, Pill, Valor } from '../ui';
 import type { PageProps } from './types';
 
-export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew: () => void }) {
+export function Inicio({ org, can, month, version, goNew, kind, homeId }: PageProps & { goNew: () => void }) {
+  const home = useLoad(() => (homeId && kind !== 'casa' ? api.balances(homeId) : Promise.resolve({ data: [] as AccountBalance[], error: null as null })), [homeId, kind, version]);
   const tx = useLoad(() => api.transactions(org, month, nextMonthStart(month)), [org, month, version]);
   const bal = useLoad(() => api.balances(org), [org, version]);
   const cats = useLoad(() => api.categories(org), [org, version]);
@@ -16,8 +17,8 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
   const prods = useLoad(() => (can('financas.stock.read') ? api.products(org) : Promise.resolve({ data: [] as ProductSummary[], error: null as null })), [org, version]);
   const parcels = useLoad(() => (can('financas.sale.read') ? api.installments(org) : Promise.resolve({ data: [] as Installment[], error: null as null })), [org, version]);
 
-  if (tx.loading || bal.loading || cats.loading || stock.loading || sales.loading || parcels.loading || prods.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
-  const err = tx.error ?? bal.error ?? cats.error ?? stock.error ?? sales.error ?? parcels.error ?? prods.error;
+  if (tx.loading || bal.loading || cats.loading || stock.loading || sales.loading || parcels.loading || prods.loading || home.loading) return <Estado kind="carregando">{T.common.loading}</Estado>;
+  const err = tx.error ?? bal.error ?? cats.error ?? stock.error ?? sales.error ?? parcels.error ?? prods.error ?? home.error;
   if (err) return <Estado kind="erro" action={<Botao onClick={() => { tx.reload(); bal.reload(); cats.reload(); stock.reload(); sales.reload(); parcels.reload(); prods.reload(); }}>{T.common.retry}</Botao>}>{err}</Estado>;
 
   const rows = tx.data ?? [];
@@ -54,6 +55,21 @@ export function Inicio({ org, can, month, version, goNew }: PageProps & { goNew:
         </div>
         {can('financas.transaction.create') ? <Botao variant="principal" icon={Plus} onClick={goNew}>{T.inicio.cta}</Botao> : null}
       </Card>
+
+      {homeId && kind !== 'casa' ? (() => {
+        const loja = total;
+        const casa = (home.data ?? []).filter((b) => b.active).reduce((s, b) => s + b.balance_cents, 0);
+        return (
+          <Card>
+            <h2>{T.casa.totalTitle}</h2>
+            <div className="fin-grid2">
+              <div><p className="fin-muted">{T.casa.lojaLabel}</p><strong>{formatCents(loja)}</strong></div>
+              <div><p className="fin-muted">{T.casa.casaLabel}</p><strong>{formatCents(casa)}</strong></div>
+            </div>
+            <p className="fin-muted">{T.casa.totalLabel}: <strong>{formatCents(loja + casa)}</strong></p>
+          </Card>
+        );
+      })() : null}
 
       {showSummary && (stockRows.length > 0 || (sales.data ?? []).length > 0) ? (
         <Card>

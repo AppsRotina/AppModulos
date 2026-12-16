@@ -6,11 +6,12 @@ import { formatBasisPoints, formatCents, parseMoneyToCents, parsePercentToBp } f
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso } from '../ui';
 import type { PageProps } from './types';
+import { CasaCard } from './CasaCard';
 
 type Panel = 'conta' | 'categoria' | 'taxa' | null;
 const KINDS = ['corrente', 'poupanca', 'carteira', 'cartao', 'investimento'] as const;
 
-export function Contas({ org, can, version, bump }: PageProps) {
+export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs }: PageProps) {
   const { user } = useAuth();
   const accounts = useLoad(() => api.accounts(org), [org, version]);
   const balances = useLoad(() => api.balances(org), [org, version]);
@@ -173,6 +174,7 @@ export function Contas({ org, can, version, bump }: PageProps) {
   return (
     <div className="fin-stack">
       <h2>{T.contas.title}</h2>
+      <CasaCard org={org} can={can} kind={kind ?? 'loja'} homeId={homeId ?? null} reloadOrgs={reloadOrgs ?? (() => {})} bump={bump} />
       {done ? <Sucesso>{done}</Sucesso> : null}
       {formError && !panel ? <Estado kind="erro">{formError}</Estado> : null}
 

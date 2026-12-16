@@ -39,7 +39,7 @@ function shiftMonth(iso: string, delta: number): string {
  * quem decide é a RLS do banco (has_permission).
  */
 export default function FinancasPage() {
-  const { activeOrgId, can } = useOrg();
+  const { activeOrgId, can, reload: reloadOrgs } = useOrg();
   // a aba fica guardada na sessão: se o celular recarregar a página, a pessoa volta para a mesma tela
   const [tab, setTab] = useState<TabId>(() => {
     try {
@@ -56,6 +56,7 @@ export default function FinancasPage() {
   const bump = () => setVersion((v) => v + 1);
 
   const org = activeOrgId ?? '';
+  const spaces = useLoad(() => api.spaces(), [org, version]);
   const setup = useLoad(async () => {
     if (!org) return { data: 0, error: null as null };
     const first = await api.accounts(org);
@@ -70,7 +71,10 @@ export default function FinancasPage() {
   }, [org]);
 
 
-  const visibleTabs = TABS.filter((t) => can(t.perm));
+  // espaço da casa: só lançamentos e contas (estoque e vendas são da loja)
+  const kind: 'loja' | 'casa' = spaces.data?.find((s) => s.organization_id === org)?.kind ?? 'loja';
+  const homeId = spaces.data?.find((s) => s.kind === 'casa')?.organization_id ?? null;
+  const visibleTabs = TABS.filter((t) => can(t.perm) && !(kind === 'casa' && (t.id === 'estoque' || t.id === 'vendas')));
   const current = visibleTabs.some((t) => t.id === tab) ? tab : visibleTabs[0]?.id;
 
   const body = (() => {
@@ -78,7 +82,7 @@ export default function FinancasPage() {
     if (setup.loading) return <Estado kind="carregando">{T.setup.preparing}</Estado>;
     if (setup.error) return <Estado kind="erro" title={T.setup.title} action={<button type="button" className="fin-btn fin-btn--secundario" onClick={setup.reload}>{T.common.retry}</button>}>{setup.error}</Estado>;
     if (setup.data === 0) return <Estado kind="vazio" title={T.setup.title}>{T.setup.noAccount}</Estado>;
-    const common = { org, can, month, version, bump };
+    const common = { org, can, month, version, bump, kind, homeId, reloadOrgs };
     switch (current) {
       case 'inicio': return <Inicio {...common} goNew={() => { setOpenNew(true); setTab('lancamentos'); }} />;
       case 'lancamentos': return <Lancamentos {...common} startOpen={openNew} onOpened={() => setOpenNew(false)} />;

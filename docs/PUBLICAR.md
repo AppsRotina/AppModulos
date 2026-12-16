@@ -36,12 +36,13 @@ No painel do seu projeto no Supabase:
 | 7 | `4-produtos.sql` |
 | 8 | `5-excluir-compra.sql` |
 | 9 | `6-data-compra.sql` |
+| 10 | `7-espaco-casa.sql` |
 
 5. **Confira:** rode `select count(*) from public.permissions where module = 'financas';`. O resultado tem que ser **24**.
 
 Se algum arquivo der erro, **pare nele e me mande só a mensagem em vermelho** (sem senhas). Não pule para o próximo. Se um arquivo deu erro, o Supabase desfaz o que ele fez, então dá para rodar o mesmo arquivo de novo depois do ajuste. Só não rode duas vezes um arquivo que já deu **Success**.
 
-Testei esses oito arquivos, na ordem, num banco vazio, sem nenhum erro.
+Testei esses dez arquivos, na ordem, num banco vazio, sem nenhum erro.
 
 > **Alternativa pelo terminal** (se preferir): `npx supabase login`, `npx supabase link --project-ref SEU_PROJECT_REF` e `npx supabase db push`. Faz o mesmo. Se usar o terminal, não rode os arquivos do SQL Editor.
 >
