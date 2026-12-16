@@ -23,7 +23,7 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Category | null>(null);
-  const [acc, setAcc] = useState({ name: '', bank: '', kind: 'corrente', initial: '' });
+  const [acc, setAcc] = useState({ name: '', bank: '', kind: 'corrente', initial: '', bankNow: '' });
   const [cat, setCat] = useState({ name: '', direction: 'saida', nature: 'variavel' });
   const tgLink = useLoad(() => (user && can('financas.transaction.read') ? api.telegramLinked(user.id) : Promise.resolve({ data: [] as { telegram_user_id: number }[], error: null as null })), [org, version, user?.id]);
   const [tgCode, setTgCode] = useState<string | null>(null);
@@ -48,7 +48,15 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
     const next: Record<string, string> = {};
     const name = acc.name.trim();
     if (name.length < 1 || name.length > 80) next.name = T.errors.name;
-    const initial = acc.initial.trim() === '' ? 0 : parseMoneyToCents(acc.initial);
+    let initial = acc.initial.trim() === '' ? 0 : parseMoneyToCents(acc.initial);
+    if (editAcc && acc.bankNow.trim() !== '') {
+      // o saldo do banco é o que vale: o saldo inicial é o que faz as movimentações baterem com ele
+      const bankNow = parseMoneyToCents(acc.bankNow);
+      if (bankNow === null) next.bankNow = T.errors.amount;
+      else initial = bankNow - ((balanceOf.get(editAcc.id) ?? 0) - editAcc.initial_balance_cents);
+    } else if (editAcc) {
+      initial = editAcc.initial_balance_cents;
+    }
     if (initial === null) next.initial = T.errors.amount;
     setErrs(next);
     if (Object.keys(next).length > 0 || initial === null) return;
@@ -162,7 +170,8 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
   const openPanel = (p: Panel) => { setDone(null); setFormError(null); setErrs({}); setEditAcc(null); setEditCat(null); setEditFee(null); setConfirmAcc(null); setPanel(p); };
   const openEditAcc = (a: Account) => {
     openPanel('conta'); setEditAcc(a);
-    setAcc({ name: a.name, bank: a.bank ?? '', kind: a.kind, initial: `${Math.floor(a.initial_balance_cents / 100)},${String(a.initial_balance_cents % 100).padStart(2, '0')}` });
+    const now = balanceOf.get(a.id) ?? a.initial_balance_cents;
+    setAcc({ name: a.name, bank: a.bank ?? '', kind: a.kind, initial: '', bankNow: `${Math.floor(now / 100)},${String(now % 100).padStart(2, '0')}` });
   };
   const openEditCat = (c: Category) => { openPanel('categoria'); setEditCat(c); setCat({ name: c.name, direction: c.direction, nature: c.nature }); };
   const openEditFee = (f: FeeRule) => {
@@ -193,7 +202,11 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
                 )}
               </Campo>
             </div>
-            <Campo label={T.contas.accInitial} hint={T.lanc.amountHint} error={errs.initial}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={acc.initial} onChange={(e) => setAcc({ ...acc, initial: e.target.value })} />}</Campo>
+            {editAcc ? (
+              <Campo label={T.contas.accBankNow} hint={T.contas.accBankHint} error={errs.bankNow}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={acc.bankNow} onChange={(e) => setAcc({ ...acc, bankNow: e.target.value })} />}</Campo>
+            ) : (
+  <Campo label={T.contas.accInitial} hint={T.lanc.amountHint} error={errs.initial}>{(p) => <input {...p} inputMode="decimal" autoComplete="off" value={acc.initial} onChange={(e) => setAcc({ ...acc, initial: e.target.value })} />}</Campo>
+            )}
             {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
             <Botao variant="principal" type="submit" disabled={saving}>{editAcc ? T.contas.saveChanges : T.contas.accSave}</Botao>
             <Botao onClick={() => setPanel(null)} disabled={saving}>{T.common.cancel}</Botao>
@@ -237,7 +250,7 @@ export function Contas({ org, can, version, bump, kind, homeId, reloadOrgs, home
       <Card>
         <div className="fin-between">
           <h2>{T.contas.accounts}</h2>
-          {can('financas.account.create') && !panel ? <Botao icon={Plus} onClick={() => { setAcc({ name: '', bank: '', kind: 'corrente', initial: '' }); openPanel('conta'); }}>{T.contas.openAccount}</Botao> : null}
+          {can('financas.account.create') && !panel ? <Botao icon={Plus} onClick={() => { setAcc({ name: '', bank: '', kind: 'corrente', initial: '', bankNow: '' }); openPanel('conta'); }}>{T.contas.openAccount}</Botao> : null}
         </div>
         <ul className="fin-lista">
           {(accounts.data ?? []).map((a) => (

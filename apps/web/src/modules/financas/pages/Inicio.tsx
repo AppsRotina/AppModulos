@@ -50,6 +50,10 @@ export function Inicio({ org, can, month, version, goNew, kind, homeId }: PagePr
         <p className="fin-muted">{T.inicio.balance}</p>
         <p className="fin-saldo">{formatCents(total)}</p>
         <div className="fin-grid2">
+          <div><p className="fin-muted">{T.inicio.investedLabel}</p><strong>{formatCents(stockValue)}</strong></div>
+          <div><p className="fin-muted">{T.inicio.totalLabel}</p><strong>{formatCents(total + stockValue)}</strong></div>
+        </div>
+        <div className="fin-grid2">
           <div><p className="fin-muted">{T.inicio.income}</p><Valor direction="entrada" cents={totals.incomeCents} /></div>
           <div><p className="fin-muted">{T.inicio.expense}</p><Valor direction="saida" cents={totals.expenseCents} /></div>
         </div>
