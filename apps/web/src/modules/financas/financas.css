@@ -147,3 +147,11 @@ a.fin-btn { text-decoration: none; }
 
 /* títulos dentro de formulários: tamanho de seção, não de página */
 .fin-root .fin-stack > h2:first-child { font-size: var(--fin-fs-titulo-1); line-height: var(--fin-lh-titulo-1); }
+
+/* gráfico de pizza do extrato */
+.fin-pie { display: grid; grid-template-columns: minmax(0, 160px) minmax(0, 1fr); gap: var(--fin-espaco-2); align-items: center; }
+.fin-pie__svg { width: 100%; max-width: 160px; height: auto; }
+.fin-pie__legenda { gap: var(--fin-espaco-1); }
+.fin-pie__cor { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: middle; }
+.fin-pie__cor--venda { background: var(--fin-acao); }
+.fin-pie__cor--compra { background: var(--fin-contorno); }

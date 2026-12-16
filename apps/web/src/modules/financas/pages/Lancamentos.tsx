@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api, useLoad, type Tx } from '../api';
 import { nextMonthStart, todayIso } from '../dates';
 import { validateTransactionDraft, type FieldErrors, type TransactionDraft } from '../financasRules';
-import { formatCents, parseMoneyToCents, type Direction } from '../money';
+import { formatCents, type Direction } from '../money';
 import { T } from '../texts';
 import { Botao, Campo, Card, Estado, Sucesso, Valor } from '../ui';
 import type { PageProps } from './types';
@@ -12,6 +12,25 @@ import type { PageProps } from './types';
 const emptyDraft = (accountId: string): TransactionDraft & { categoryId: string } => ({
   direction: '', amount: '', occurredOn: todayIso(), accountId, description: '', categoryId: '',
 });
+
+/** Fatias de pizza (SVG) para duas partes; a soma vai do topo, no sentido horário. */
+function pieSlices(first: number, second: number): { key: string; d: string; fill: string }[] {
+  const total = first + second;
+  if (total <= 0) return [];
+  const C = 60, R = 56;
+  const point = (f: number) => {
+    const ang = -Math.PI / 2 + 2 * Math.PI * f;
+    return [C + R * Math.cos(ang), C + R * Math.sin(ang)];
+  };
+  const slice = (from: number, to: number, key: string, fill: string) => {
+    if (to - from >= 1) return { key, fill, d: `M ${C} ${C - R} A ${R} ${R} 0 1 1 ${C - 0.01} ${C - R} Z` };
+    const [x1, y1] = point(from), [x2, y2] = point(to);
+    const large = to - from > 0.5 ? 1 : 0;
+    return { key, fill, d: `M ${C} ${C} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z` };
+  };
+  const f1 = first / total;
+  return [slice(0, f1, 'venda', 'var(--fin-acao)'), slice(f1, 1, 'compra', 'var(--fin-contorno)')].filter((s) => s.d !== '');
+}
 
 export function Lancamentos({ org, can, month, version, bump, startOpen, onOpened }: PageProps & { startOpen: boolean; onOpened: () => void }) {
   const { user } = useAuth();
@@ -25,10 +44,6 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<Tx | null>(null);
-  const [fix, setFix] = useState<{ tx: Tx; value: string; error: string | null } | null>(null);
-  const [confirmBuy, setConfirmBuy] = useState<Tx | null>(null);
-  const [confirmSale, setConfirmSale] = useState<Tx | null>(null);
 
   const activeAccounts = (accounts.data ?? []).filter((a) => a.active);
   const defaultAccount = activeAccounts.find((a) => a.is_default)?.id ?? activeAccounts[0]?.id ?? '';
@@ -48,24 +63,10 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
   const catName = new Map((cats.data ?? []).map((c) => [c.id, c.name]));
   const accName = new Map((accounts.data ?? []).map((a) => [a.id, a.name]));
   const canCreate = can('financas.transaction.create');
-  const canUpdate = can('financas.transaction.update');
-  const canDelete = can('financas.transaction.delete');
-  const canFixBuy = can('financas.stock.update');
-  const canDelBuy = can('financas.stock.delete');
-  const canUndoSale = can('financas.sale.delete');
   const linked = (r: Tx) => r.sale_id !== null || r.stock_item_id !== null || r.source === 'troca';
-  const centsToInput = (c: number) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
 
   const close = () => { setForm(null); setEditing(null); setErrors({}); setFormError(null); };
   const openNew = () => { setDone(null); setEditing(null); setErrors({}); setFormError(null); setForm(emptyDraft(defaultAccount)); };
-  const openEdit = (r: Tx) => {
-    setDone(null); setEditing(r); setErrors({}); setFormError(null);
-    setForm({
-      direction: r.direction, amount: `${Math.floor(r.amount_cents / 100)},${String(r.amount_cents % 100).padStart(2, '0')}`, occurredOn: r.occurred_on,
-      accountId: r.account_id, description: r.description ?? '', categoryId: r.category_id ?? '',
-    });
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form || !user) return;
@@ -93,53 +94,6 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
     close();
     tx.reload();
     bump();
-  };
-
-  const doDelete = async () => {
-    if (!confirmDelete) return;
-    setSaving(true);
-    const res = await api.deleteTransaction(confirmDelete.id);
-    setSaving(false);
-    setConfirmDelete(null);
-    if (res.error !== null) { setFormError(res.error); return; }
-    if (res.data.length === 0) { setFormError(T.common.noPermission); return; }
-    setDone(T.lanc.deleted);
-    tx.reload();
-    bump();
-  };
-
-  const afterChange = (msg: string) => { setDone(msg); setFix(null); setConfirmBuy(null); setConfirmSale(null); tx.reload(); bump(); };
-
-  const saveFix = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!fix || !fix.tx.stock_item_id) return;
-    const cents = parseMoneyToCents(fix.value);
-    if (cents === null || cents <= 0) { setFix({ ...fix, error: T.errors.amount }); return; }
-    setSaving(true); setFormError(null);
-    const res = await api.updateStock(fix.tx.stock_item_id, { cost_cents: cents });
-    setSaving(false);
-    if (res.error !== null) { setFormError(res.error); return; }
-    if (res.data.length === 0) { setFormError(T.lanc.itemSold); return; }
-    afterChange(T.lanc.fixDone);
-  };
-
-  const deleteBuy = async () => {
-    if (!confirmBuy?.stock_item_id) return;
-    setSaving(true); setFormError(null);
-    const res = await api.deleteStock(confirmBuy.stock_item_id);
-    setSaving(false);
-    if (res.error !== null) { setConfirmBuy(null); setFormError(res.error); return; }
-    if (res.data.length === 0) { setConfirmBuy(null); setFormError(T.lanc.itemSold); return; }
-    afterChange(T.lanc.buyDeleted);
-  };
-
-  const undoSale = async () => {
-    if (!confirmSale?.sale_id) return;
-    setSaving(true); setFormError(null);
-    const res = await api.undoSale(org, confirmSale.sale_id);
-    setSaving(false);
-    if (res.error !== null) { setConfirmSale(null); setFormError(res.error); return; }
-    afterChange(T.lanc.saleUndone);
   };
 
   const direction = form?.direction as Direction | '' | undefined;
@@ -205,6 +159,27 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
         </Card>
       ) : null}
 
+      {(() => {
+        const rows = tx.data ?? [];
+        const sold = rows.filter((r) => r.source === 'venda' && r.direction === 'entrada').reduce((s, r) => s + r.amount_cents, 0);
+        const bought = rows.filter((r) => r.source === 'estoque' && r.direction === 'saida').reduce((s, r) => s + r.amount_cents, 0);
+        const total = sold + bought;
+        if (total === 0) return null;
+        return (
+          <Card>
+            <h2>{T.lanc.pieTitle}</h2>
+            <div className="fin-pie">
+              <svg viewBox="0 0 120 120" role="img" aria-label={T.lanc.pieAria} className="fin-pie__svg">
+                {pieSlices(sold, bought).map((s) => <path key={s.key} d={s.d} fill={s.fill} />)}
+              </svg>
+              <ul className="fin-lista fin-pie__legenda">
+                <li><span className="fin-pie__cor fin-pie__cor--venda" aria-hidden="true" /> <strong>{T.lanc.pieSold}</strong>: {formatCents(sold)} <span className="fin-legenda">({Math.round((100 * sold) / total)}%)</span></li>
+                <li><span className="fin-pie__cor fin-pie__cor--compra" aria-hidden="true" /> <strong>{T.lanc.pieBought}</strong>: {formatCents(bought)} <span className="fin-legenda">({Math.round((100 * bought) / total)}%)</span></li>
+              </ul>
+            </div>
+          </Card>
+        );
+      })()}
       {(tx.data ?? []).length === 0 ? (
         <Estado kind="vazio" title={T.lanc.emptyTitle}>{T.lanc.emptyBody}</Estado>
       ) : (
@@ -221,55 +196,6 @@ export function Lancamentos({ org, can, month, version, bump, startOpen, onOpene
                   {r.category_id ? ` · ${catName.get(r.category_id) ?? ''}` : ''}
                 </span>
                 {linked(r) ? <span className="fin-legenda">{r.sale_id ? T.lanc.fromSale : r.source === 'troca' ? T.lanc.fromTrade : T.lanc.fromStock}</span> : null}
-                {confirmDelete?.id === r.id ? (
-                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmDelete}>
-                    <p>{T.lanc.confirmDelete} ({formatCents(r.amount_cents)})</p>
-                    <div className="fin-row">
-                      <Botao onClick={doDelete} disabled={saving}>{T.lanc.confirmYes}</Botao>
-                      <Botao onClick={() => setConfirmDelete(null)}>{T.lanc.confirmNo}</Botao>
-                    </div>
-                  </div>
-                ) : confirmBuy?.id === r.id ? (
-                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmBuy}>
-                    <p>{T.lanc.confirmBuy} ({formatCents(r.amount_cents)})</p>
-                    <div className="fin-row">
-                      <Botao onClick={deleteBuy} disabled={saving}>{T.lanc.buyYes}</Botao>
-                      <Botao onClick={() => setConfirmBuy(null)}>{T.lanc.buyNo}</Botao>
-                    </div>
-                  </div>
-                ) : confirmSale?.id === r.id ? (
-                  <div className="fin-stack" role="alertdialog" aria-label={T.lanc.confirmUndo}>
-                    <p>{T.lanc.confirmUndo}</p>
-                    <div className="fin-row">
-                      <Botao onClick={undoSale} disabled={saving}>{T.lanc.undoYes}</Botao>
-                      <Botao onClick={() => setConfirmSale(null)}>{T.lanc.confirmNo}</Botao>
-                    </div>
-                  </div>
-                ) : fix?.tx.id === r.id ? (
-                  <form className="fin-stack" onSubmit={saveFix} noValidate>
-                    <Campo label={T.lanc.fixLabel} hint={T.lanc.fixHint} error={fix.error ?? undefined}>
-                      {(p) => <input {...p} inputMode="decimal" autoComplete="off" autoFocus value={fix.value} onChange={(e) => setFix({ ...fix, value: e.target.value, error: null })} />}
-                    </Campo>
-                    <div className="fin-row">
-                      <Botao variant="principal" type="submit" disabled={saving}>{T.lanc.fixSave}</Botao>
-                      <Botao onClick={() => setFix(null)} disabled={saving}>{T.common.cancel}</Botao>
-                    </div>
-                  </form>
-                ) : !form && !fix && !confirmDelete ? (
-                  !linked(r) ? (
-                    <div className="fin-row">
-                      {canUpdate ? <Botao iconOnly icon={Pencil} onClick={() => openEdit(r)}>{T.common.edit}</Botao> : null}
-                      {canDelete ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setConfirmDelete(r); }}>{T.common.delete}</Botao> : null}
-                    </div>
-                  ) : r.stock_item_id && r.source === 'estoque' ? (
-                    <div className="fin-row">
-                      {canFixBuy ? <Botao iconOnly icon={Pencil} onClick={() => { setDone(null); setFormError(null); setFix({ tx: r, value: centsToInput(r.amount_cents), error: null }); }}>{T.lanc.fixOpen}</Botao> : null}
-                      {canDelBuy ? <Botao iconOnly icon={Trash2} onClick={() => { setDone(null); setFormError(null); setConfirmBuy(r); }}>{T.lanc.buyDelete}</Botao> : null}
-                    </div>
-                  ) : r.sale_id && canUndoSale ? (
-                    <div className="fin-row"><Botao iconOnly icon={Undo2} onClick={() => { setDone(null); setFormError(null); setConfirmSale(r); }}>{T.lanc.undoSale}</Botao></div>
-                  ) : null
-                ) : null}
               </li>
             ))}
           </ul>
