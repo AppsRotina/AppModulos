@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, House, Landmark, Moon, Package, Receipt, Sun, type LucideIcon } from 'lucide-react';
 import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
@@ -40,7 +40,14 @@ function shiftMonth(iso: string, delta: number): string {
  */
 export default function FinancasPage() {
   const { activeOrgId, can } = useOrg();
-  const [tab, setTab] = useState<TabId>('inicio');
+  // a aba fica guardada na sessão: se o celular recarregar a página, a pessoa volta para a mesma tela
+  const [tab, setTab] = useState<TabId>(() => {
+    try {
+      const saved = sessionStorage.getItem('financas.tab');
+      return TABS.some((t) => t.id === saved) ? (saved as TabId) : 'inicio';
+    } catch { return 'inicio'; }
+  });
+  useEffect(() => { try { sessionStorage.setItem('financas.tab', tab); } catch { /* sem armazenamento: segue sem guardar */ } }, [tab]);
   const [month, setMonth] = useState(() => monthStart(todayIso()));
   const [tema, setTema] = useState<'claro' | 'escuro' | undefined>(undefined);
   const [openNew, setOpenNew] = useState(false);
