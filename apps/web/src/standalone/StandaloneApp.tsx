@@ -1,14 +1,12 @@
 /**
- * CASCA DO APP INDEPENDENTE (login, loja, convite, menu). NÃO faz parte do módulo
- * financas: no appBase estas telas já existem. Para integrar, leve só a pasta
- * src/modules/financas (ver docs/INTEGRACAO.md).
+ * CASCA DO APP INDEPENDENTE (login, loja, convite, menu)
+ * Template base limpo para adicionar novos módulos.
  */
 import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
 import '@fontsource/sora/800.css';
-import '../modules/financas/theme/tokens.css';
-import '../modules/financas/financas.css';
+import '../lib/theme.css';
 import './shell.css';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -17,7 +15,7 @@ import { useOrg } from '../org/OrgProvider';
 import { supabase } from '../lib/supabase';
 import { env } from '../lib/env';
 import { MODULE_MANIFESTS, resolveModules } from '../modules/registry';
-import { Botao, Estado } from '../modules/financas/ui';
+import { Botao, Estado } from '../lib/ui';
 import { AuthScreens, Frame, NewPassword } from './AuthScreens';
 import { InvitePage, readPendingInvite, savePendingInvite } from './InvitePage';
 import { PrivacidadePage, TermosPage } from './LegalPage';
@@ -67,22 +65,6 @@ function StandaloneInner() {
 
   const available = useMemo(() => resolveModules(MODULE_MANIFESTS, org.modules, org.can), [org.modules, org.can]);
 
-  // dono ou administrador de uma loja sem o módulo ligado: liga e prepara na hora
-  const enabling = useRef(false);
-  const [enableError, setEnableError] = useState(false);
-  const needsEnable = Boolean(org.active && org.active.type !== 'personal' && org.permissionsReady && !org.modules.has('financas') && org.can('core.organization.update'));
-  useEffect(() => {
-    if (!needsEnable || enabling.current || !org.activeOrgId) return;
-    enabling.current = true;
-    const id = org.activeOrgId;
-    (async () => {
-      const on = await supabase.rpc('set_organization_module', { _organization_id: id, _module_key: 'financas', _enabled: true });
-      if (on.error) { setEnableError(true); return; }
-      await supabase.rpc('financas_seed_organization', { _organization_id: id });
-      org.refreshAccess();
-    })().finally(() => { enabling.current = false; });
-  }, [needsEnable, org]);
-
   if (loading) return <Splash />;
   if (recovery) return <NewPassword />;
   // termos e privacidade ficam acessíveis com ou sem login
@@ -103,8 +85,6 @@ function StandaloneInner() {
   const hasStore = org.memberships.some((m) => m.type !== 'personal');
   if (!hasStore) return <Onboarding onDone={(id) => org.reload(id)} />;
 
-  if (enableError) return <Frame title="Não consegui preparar a loja"><p>Recarregue a página para tentar de novo. Se continuar, avise quem cuida do app.</p><Botao variant="principal" onClick={() => window.location.reload()}>Recarregar a página</Botao></Frame>;
-  if (needsEnable || (org.active?.type !== 'personal' && !org.modules.has('financas') && org.can('core.organization.update'))) return <Splash />;
 
   const stores = org.memberships.filter((m) => m.type !== 'personal');
   const first = available[0]?.route ?? '/pessoas';
@@ -118,7 +98,7 @@ function StandaloneInner() {
           </select>
         ) : <strong className="fin-shellbar__name">{org.active?.name}</strong>}
         <nav className="fin-shellbar__nav" aria-label="Menu">
-          {available.map((m) => <NavLink key={m.id} to={m.route} className="fin-shellbar__link">Finanças</NavLink>)}
+          {available.map((m) => <NavLink key={m.id} to={m.route} className="fin-shellbar__link">{m.name}</NavLink>)}
           <NavLink to="/pessoas" className="fin-shellbar__link">Pessoas</NavLink>
           <button type="button" className="fin-shellbar__link" onClick={signOut}>Sair</button>
         </nav>
