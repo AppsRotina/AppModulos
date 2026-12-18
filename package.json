@@ -1,8 +1,8 @@
 {
-  "name": "app-financas",
+  "name": "app-saas",
   "private": true,
   "version": "0.1.0",
-  "description": "Módulo financas (App Finanças). Monorepo: apps/web e supabase.",
+  "description": "App SaaS - versão em desenvolvimento. Monorepo: apps/web e supabase. Separado do App Finanças.",
   "scripts": {
     "db:start": "supabase start",
     "db:status": "supabase status",
