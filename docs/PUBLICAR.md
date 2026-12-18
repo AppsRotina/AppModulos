@@ -1,4 +1,4 @@
-# Como colocar o App Finanças no ar (para usar no celular)
+# Como publicar um app Modula na Vercel
 
 Este guia é para publicar o app **só da sua loja**, na Vercel, com os dados no Supabase na nuvem.
 Você faz os passos que envolvem **contas e senhas** (só você deve ter essas senhas). Eu faço o resto,

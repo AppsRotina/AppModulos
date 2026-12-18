@@ -1,22 +1,22 @@
-# 🚀 AppSaas - Seu Template Base Pronto!
+# 🚀 Modula - Plataforma Modular Pronta!
 
-Parabéns! **AppSaas está 100% separado e pronto para usar como template base** para criar novos aplicativos.
+Parabéns! **Modula está 100% pronto para usar como base** para criar novos aplicativos personalizados.
 
 ---
 
 ## 📊 Situação Atual
 
-### App Finanças (Original)
-- ✅ Já pronto, já no ar
-- ✅ Vercel: `finacas-rouge.vercel.app`
-- ✅ Banco: Supabase `rkrsdxvacddnzrjeibqf`
-- ✅ Pode continuar vendendo
-
-### AppSaas (Novo Template Base)
-- ✅ Repositório novo: `github.com/AppsRotina/AppSaaS`
-- ✅ Separado completamente do App Finanças
+### Modula (Template Base)
+- ✅ Código pronto, testado, documentado
+- ✅ Repositório: `github.com/AppsRotina/Modula`
 - ✅ Pronto para duplicar e criar novos apps
-- ⏳ Ainda não tem Supabase/Vercel na nuvem (você vai criar)
+- ⏳ Supabase/Vercel na nuvem (você vai criar conforme usar)
+
+### Apps Derivados (Baseados em Modula)
+- App Finanças (já pronto, já no ar)
+- App Casa (próximo, derivado de Modula)
+- App Diário (depois, derivado de Modula)
+- Seus futuros apps (todos derivados de Modula)
 
 ---
 

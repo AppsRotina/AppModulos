@@ -1,10 +1,10 @@
-# AppSaas - Template Base para Duplicação
+# Modula - Template Base para Duplicação
 
-Este documento explica como usar AppSaas como base para criar novos aplicativos.
+Este documento explica como usar Modula como base para criar novos aplicativos.
 
-## O que é AppSaas?
+## O que é Modula?
 
-**AppSaas** é um template base pronto para duplicação. Contém:
+**Modula** é um template base pronto para duplicação. Contém:
 - ✅ Autenticação de usuários
 - ✅ Sistema de organizações
 - ✅ Estrutura de módulos
@@ -12,11 +12,11 @@ Este documento explica como usar AppSaas como base para criar novos aplicativos.
 - ✅ Integração Supabase
 - ✅ Deploy Vercel pronto
 
-**Use AppSaas como ponto de partida para criar:**
+**Use Modula como ponto de partida para criar:**
 - App Casa
 - App Diário
 - App Finanças (versão completa)
-- Qualquer outro aplicativo
+- Qualquer outro aplicativo personalizado
 
 ---
 

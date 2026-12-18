@@ -1,8 +1,8 @@
 {
-  "name": "app-saas",
+  "name": "modula",
   "private": true,
   "version": "0.1.0",
-  "description": "App SaaS - versão em desenvolvimento. Monorepo: apps/web e supabase. Separado do App Finanças.",
+  "description": "Modula - Plataforma modular para criar apps personalizados. SaaS genérico, fácil de expandir.",
   "scripts": {
     "db:start": "supabase start",
     "db:status": "supabase status",
