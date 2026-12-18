@@ -1,0 +1,181 @@
+/* Subscription Banner */
+.subscription-banner {
+  background: linear-gradient(135deg, #196969 0%, #0f3f3f 100%);
+  color: white;
+  padding: 16px 20px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.subscription-banner p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.subscription-banner strong {
+  font-weight: 600;
+  color: #fff;
+}
+
+.subscription-banner a {
+  background-color: white;
+  color: #196969;
+  padding: 10px 20px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.subscription-banner a:hover {
+  background-color: #f0f0f0;
+  transform: translateY(-2px);
+}
+
+/* Assinatura Container */
+.assinatura-container {
+  max-width: 600px;
+  margin: 40px auto;
+  padding: 20px;
+}
+
+.assinatura-container .card {
+  padding: 40px;
+  text-align: center;
+}
+
+.assinatura-container h1 {
+  font-size: 32px;
+  margin-bottom: 10px;
+  color: #1a1a1a;
+}
+
+.assinatura-container > .card > p {
+  color: #666;
+  margin-bottom: 20px;
+  font-size: 16px;
+}
+
+/* Plano Card */
+.plano {
+  background: #f9f9f9;
+  border: 2px solid #196969;
+  border-radius: 12px;
+  padding: 30px;
+  margin: 30px 0;
+  text-align: center;
+}
+
+.plano h2 {
+  font-size: 24px;
+  margin-bottom: 10px;
+  color: #196969;
+}
+
+.plano .preco {
+  font-size: 36px;
+  font-weight: 700;
+  color: #196969;
+  margin: 10px 0 20px;
+}
+
+.plano ul {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+  text-align: left;
+}
+
+.plano li {
+  padding: 10px 0;
+  color: #666;
+  font-size: 15px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.plano li:last-child {
+  border-bottom: none;
+}
+
+.plano .error {
+  color: #d32f2f;
+  margin: 15px 0;
+  font-size: 14px;
+  background-color: rgba(211, 47, 47, 0.1);
+  padding: 10px;
+  border-radius: 6px;
+}
+
+/* Botão */
+.plano .btn {
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background-color: #196969;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: #0f3f3f;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(25, 105, 105, 0.3);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background-color: #e0e0e0;
+  color: #333;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background-color: #d0d0d0;
+}
+
+/* Responsivo */
+@media (max-width: 600px) {
+  .assinatura-container {
+    margin: 20px 10px;
+  }
+
+  .assinatura-container .card {
+    padding: 20px;
+  }
+
+  .subscription-banner {
+    flex-direction: column;
+    gap: 15px;
+    text-align: center;
+  }
+
+  .plano {
+    padding: 20px;
+  }
+
+  .plano .preco {
+    font-size: 28px;
+  }
+}
