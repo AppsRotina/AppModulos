@@ -21,6 +21,9 @@ import { InvitePage, readPendingInvite, savePendingInvite } from './InvitePage';
 import { PrivacidadePage, TermosPage } from './LegalPage';
 import { MeusDadosPage } from './MeusDados';
 import { Onboarding } from './Onboarding';
+import { SubscriptionBanner } from './SubscriptionBanner';
+import { AssinaturaPagina } from './AssinaturaPagina';
+import './assinatura.css';
 import { configLooksValid, readInviteToken } from './inviteToken';
 
 const PeoplePage = lazy(() => import('./PeoplePage'));
@@ -85,12 +88,21 @@ function StandaloneInner() {
   const hasStore = org.memberships.some((m) => m.type !== 'personal');
   if (!hasStore) return <Onboarding onDone={(id) => org.reload(id)} />;
 
+  // Verificar se trial expirou
+  if (org.active?.plan_type === 'trial' && org.active?.trial_ends_at) {
+    const trialEnd = new Date(org.active.trial_ends_at);
+    const now = new Date();
+    if (now > trialEnd && location.pathname !== '/assinatura') {
+      return <AssinaturaPagina />;
+    }
+  }
 
   const stores = org.memberships.filter((m) => m.type !== 'personal');
   const first = available[0]?.route ?? '/pessoas';
 
   return (
     <div className="fin-root fin-shell">
+      <SubscriptionBanner />
       <header className="fin-shellbar">
         {stores.length > 1 ? (
           <select aria-label="Loja" value={org.activeOrgId ?? ''} onChange={(e) => org.switchOrg(e.target.value)}>
@@ -100,6 +112,7 @@ function StandaloneInner() {
         <nav className="fin-shellbar__nav" aria-label="Menu">
           {available.map((m) => <NavLink key={m.id} to={m.route} className="fin-shellbar__link">{m.name}</NavLink>)}
           <NavLink to="/pessoas" className="fin-shellbar__link">Pessoas</NavLink>
+          <NavLink to="/assinatura" className="fin-shellbar__link">Plano</NavLink>
           <button type="button" className="fin-shellbar__link" onClick={signOut}>Sair</button>
         </nav>
       </header>
@@ -107,6 +120,7 @@ function StandaloneInner() {
         <Routes>
           {available.map((m) => { const Page = pageFor(m); return <Route key={m.id} path={`${m.route}/*`} element={<Page />} />; })}
           <Route path="/pessoas" element={<PeoplePage />} />
+          <Route path="/assinatura" element={<AssinaturaPagina />} />
           <Route path="/convite" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to={first} replace />} />
         </Routes>
