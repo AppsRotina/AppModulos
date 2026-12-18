@@ -1,14 +1,12 @@
 -- Adicionar campos de assinatura/trial nas organizações
 
-ALTER TABLE organizations ADD COLUMN IF NOT EXISTS (
-  plan_type VARCHAR(50) DEFAULT 'trial',
-  trial_started_at TIMESTAMP WITH TIME ZONE,
-  trial_ends_at TIMESTAMP WITH TIME ZONE,
-  subscription_id VARCHAR(255),
-  subscription_status VARCHAR(50) DEFAULT 'trial',
-  payment_method VARCHAR(50),
-  next_billing_date DATE
-);
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'trial';
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS trial_started_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS subscription_id VARCHAR(255);
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS subscription_status VARCHAR(50) DEFAULT 'trial';
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50);
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS next_billing_date DATE;
 
 -- Função para verificar se trial expirou
 CREATE OR REPLACE FUNCTION is_trial_expired(org_id UUID)
