@@ -97,6 +97,11 @@ function StandaloneInner() {
     }
   }
 
+  // Se não tem módulos disponíveis, mostra página de assinatura
+  if (available.length === 0) {
+    return <AssinaturaPagina />;
+  }
+
   const stores = org.memberships.filter((m) => m.type !== 'personal');
   const first = available[0]?.route ?? '/pessoas';
 
