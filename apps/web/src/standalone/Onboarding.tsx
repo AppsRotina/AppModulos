@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
-import { Botao, Campo } from '../lib/ui';
+import { Botao } from '../lib/ui';
 import { Frame } from './AuthScreens';
 import { storeSlug } from './inviteToken';
 

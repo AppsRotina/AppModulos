@@ -9,3 +9,5 @@ supabase/.branches
 
 backup-financas-*.json
 exports/
+
+.vercel
