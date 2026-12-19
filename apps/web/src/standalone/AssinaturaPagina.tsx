@@ -28,7 +28,6 @@ export function AssinaturaPagina() {
 
       const data = await response.json()
 
-      // Redireciona para Mercado Pago
       if (data.init_point) {
         window.location.href = data.init_point
       }
@@ -38,7 +37,6 @@ export function AssinaturaPagina() {
     }
   }
 
-  // Se já é assinante pago
   if ((org.active as any)?.plan_type === 'modula') {
     return (
       <div className="assinatura-container">
@@ -56,7 +54,6 @@ export function AssinaturaPagina() {
     )
   }
 
-  // Se está em trial
   if ((org.active as any)?.plan_type === 'trial') {
     const trialEnd = new Date((org.active as any).trial_ends_at || '')
     const daysLeft = Math.ceil(
@@ -98,7 +95,6 @@ export function AssinaturaPagina() {
     )
   }
 
-  // Se trial expirou
   return (
     <div className="assinatura-container">
       <div className="card">
