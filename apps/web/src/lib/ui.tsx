@@ -53,3 +53,25 @@ export function Container({ children }: { children: ReactNode }) {
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
+
+/** Campo de formulário */
+export function Campo({
+  label,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  children: (props: any) => ReactNode;
+}) {
+  return (
+    <div className="fin-campo">
+      <label className="fin-campo__label">{label}</label>
+      {children({})}
+      {hint && <p className="fin-campo__hint">{hint}</p>}
+      {error && <p className="fin-campo__msg fin-campo__msg--erro">{error}</p>}
+    </div>
+  );
+}
