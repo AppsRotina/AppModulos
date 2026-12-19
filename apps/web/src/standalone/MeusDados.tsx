@@ -6,7 +6,7 @@ import { Frame } from './AuthScreens';
 import { useAuth } from '../auth/AuthProvider';
 import { useOrg } from '../org/OrgProvider';
 import { supabase } from '../lib/supabase';
-import { Botao } from '../modules/financas/ui';
+import { Botao } from '../lib/ui';
 import { useEffect } from 'react';
 
 type Pedido = { scheduled_for: string; cancelled_at: string | null } | null;

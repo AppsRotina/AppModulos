@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthProvider';
-import { Botao } from '../modules/financas/ui';
+import { Botao } from '../lib/ui';
 import { AuthScreens, Frame } from './AuthScreens';
 import { inviteErrorMessage } from './inviteToken';
 

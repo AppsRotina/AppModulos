@@ -39,14 +39,14 @@ export function AssinaturaPagina() {
   }
 
   // Se já é assinante pago
-  if (org.active?.plan_type === 'modula') {
+  if ((org.active as any)?.plan_type === 'modula') {
     return (
       <div className="assinatura-container">
         <div className="card">
           <h1>✅ Assinatura Ativa</h1>
           <p>Você tem acesso a todos os módulos.</p>
           <p>
-            Próxima cobrança: <strong>{org.active.next_billing_date}</strong>
+            Próxima cobrança: <strong>{(org.active as any).next_billing_date}</strong>
           </p>
           <button className="btn btn-secondary" onClick={() => alert('Cancelar em Configurações')}>
             Cancelar Assinatura
@@ -57,8 +57,8 @@ export function AssinaturaPagina() {
   }
 
   // Se está em trial
-  if (org.active?.plan_type === 'trial') {
-    const trialEnd = new Date(org.active.trial_ends_at || '')
+  if ((org.active as any)?.plan_type === 'trial') {
+    const trialEnd = new Date((org.active as any).trial_ends_at || '')
     const daysLeft = Math.ceil(
       (trialEnd.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
     )
