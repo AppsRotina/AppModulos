@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../org/OrgProvider';
 // import { useLoad } from '../api/financas'; // Removed: module not found
-import { Botao, Estado } from '../lib/ui';
+import { Botao, Estado, Card } from '../lib/ui';
 import { emailProblem, inviteErrorMessage, inviteLink, whatsappLink } from './inviteToken';
 
 const ROLES = [
