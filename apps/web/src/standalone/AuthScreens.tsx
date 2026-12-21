@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { Botao, Card } from '../lib/ui';
+import { Botao, Card, Campo, Sucesso } from '../lib/ui';
 import { authErrorMessage, emailProblem, passwordProblem } from './inviteToken';
 
 /** Moldura das telas de entrada: tema do módulo, coluna estreita, uma ação principal por tela. */

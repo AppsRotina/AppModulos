@@ -54,6 +54,11 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <div className={`card ${className}`}>{children}</div>;
 }
 
+/** Mensagem de sucesso */
+export function Sucesso({ children }: { children: ReactNode }) {
+  return <p className="estado estado--sucesso">{children}</p>;
+}
+
 /** Campo de formulário */
 export function Campo({
   label,
