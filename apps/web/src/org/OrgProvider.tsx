@@ -13,6 +13,11 @@ export interface Membership {
   type: 'personal' | 'team' | 'family';
   roleKey: string;
   roleName: string;
+  plan_type?: string | null;
+  trial_started_at?: string | null;
+  trial_ends_at?: string | null;
+  subscription_status?: string | null;
+  next_billing_date?: string | null;
 }
 
 const STORAGE_KEY = 'financas.org';
@@ -65,13 +70,24 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     setListLoaded(false);
     supabase
       .from('organization_members')
-      .select('organization_id, organizations(name, type, deleted_at), roles(key, name)')
+      .select('organization_id, organizations(name, type, deleted_at, plan_type, trial_started_at, trial_ends_at, subscription_status, next_billing_date), roles(key, name)')
       .eq('user_id', user.id)
       .then(({ data }) => {
         if (cancelled) return;
         const list: Membership[] = ((data ?? []) as any[])
           .filter((r) => r.organizations && r.organizations.deleted_at === null)
-          .map((r) => ({ organizationId: r.organization_id, name: r.organizations.name, type: r.organizations.type, roleKey: r.roles?.key ?? '', roleName: r.roles?.name ?? '' }));
+          .map((r) => ({
+            organizationId: r.organization_id,
+            name: r.organizations.name,
+            type: r.organizations.type,
+            roleKey: r.roles?.key ?? '',
+            roleName: r.roles?.name ?? '',
+            plan_type: r.organizations.plan_type ?? null,
+            trial_started_at: r.organizations.trial_started_at ?? null,
+            trial_ends_at: r.organizations.trial_ends_at ?? null,
+            subscription_status: r.organizations.subscription_status ?? null,
+            next_billing_date: r.organizations.next_billing_date ?? null,
+          }));
         setMemberships(list);
         // a escolha forçada (loja recém-criada ou convite aceito) vence a atual; sem escolha, prefere a loja ao espaço pessoal
         const wanted = forced.current ?? activeRef.current ?? localStorage.getItem(STORAGE_KEY);
