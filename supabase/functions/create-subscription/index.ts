@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 const MERCADO_PAGO_ACCESS_TOKEN = Deno.env.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const APP_URL = Deno.env.get('APP_URL') || 'https://modula-lemon.vercel.app'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -46,9 +47,9 @@ serve(async (req) => {
         email: userEmail,
       },
       back_urls: {
-        success: `${SUPABASE_URL.replace('.co', '.app')}/sucesso?org=${organizationId}`,
-        failure: `${SUPABASE_URL.replace('.co', '.app')}/falha?org=${organizationId}`,
-        pending: `${SUPABASE_URL.replace('.co', '.app')}/pendente?org=${organizationId}`,
+        success: `${APP_URL}/assinatura?status=sucesso`,
+        failure: `${APP_URL}/assinatura?status=falha`,
+        pending: `${APP_URL}/assinatura?status=pendente`,
       },
       auto_return: "approved",
       external_reference: organizationId,
