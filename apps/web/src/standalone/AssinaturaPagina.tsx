@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { useOrg } from '../org/OrgProvider'
+import { supabase } from '../lib/supabase'
+import { env } from '../lib/env'
 
 export function AssinaturaPagina() {
   const { user } = useAuth()
@@ -13,9 +15,16 @@ export function AssinaturaPagina() {
     setError('')
 
     try {
-      const response = await fetch('/functions/v1/create-subscription', {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const accessToken = sessionData.session?.access_token ?? env.supabaseAnonKey
+
+      const response = await fetch(`${env.supabaseUrl}/functions/v1/create-subscription`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`,
+          'apikey': env.supabaseAnonKey,
+        },
         body: JSON.stringify({
           organizationId: org.activeOrgId,
           userEmail: user?.email,
@@ -23,7 +32,8 @@ export function AssinaturaPagina() {
       })
 
       if (!response.ok) {
-        throw new Error('Erro ao criar assinatura')
+        const text = await response.text().catch(() => '')
+        throw new Error(text || 'Erro ao criar assinatura')
       }
 
       const data = await response.json()
