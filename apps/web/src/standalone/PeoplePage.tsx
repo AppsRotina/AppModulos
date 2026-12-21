@@ -3,8 +3,8 @@ import { Copy, MessageCircle, UserMinus, X } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../org/OrgProvider';
-// import { useLoad } from '../api/financas'; // Removed: module not found
-import { Botao, Estado, Card, Campo, Sucesso } from '../lib/ui';
+import { useLoad } from '../lib/useLoad';
+import { Botao, Estado, Card, Campo, Sucesso, Icon } from '../lib/ui';
 import { emailProblem, inviteErrorMessage, inviteLink, whatsappLink } from './inviteToken';
 
 const ROLES = [

@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 /** Botão padrão do app */
 export function Botao({
@@ -7,21 +7,30 @@ export function Botao({
   disabled,
   type = 'button',
   className = '',
+  variant = 'primario',
+  icon,
+  iconOnly = false,
 }: {
   children: ReactNode;
-  onClick?: () => void;
+  onClick?: () => void | Promise<void>;
   disabled?: boolean;
   type?: 'button' | 'submit';
   className?: string;
+  variant?: string;
+  icon?: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+  iconOnly?: boolean;
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`btn ${className}`}
+      aria-label={iconOnly && typeof children === 'string' ? children : undefined}
+      title={iconOnly && typeof children === 'string' ? children : undefined}
+      className={`btn fin-btn fin-btn--${variant} ${className}`}
     >
-      {children}
+      {icon ? <Icon icon={icon} size={20} /> : null}
+      {iconOnly ? null : <span>{children}</span>}
     </button>
   );
 }
@@ -30,9 +39,11 @@ export function Botao({
 export function Estado({
   kind,
   children,
+  action,
 }: {
   kind: 'carregando' | 'erro' | 'vazio' | 'sucesso';
   children: ReactNode;
+  action?: ReactNode;
 }) {
   const styles = {
     carregando: 'estado--carregando',
@@ -41,7 +52,12 @@ export function Estado({
     sucesso: 'estado--sucesso',
   };
 
-  return <div className={`estado ${styles[kind]}`}>{children}</div>;
+  return <div className={`estado ${styles[kind]}`}>{children}{action ? <div>{action}</div> : null}</div>;
+}
+
+/** Ícone do lucide-react com tamanho padrão */
+export function Icon({ icon: IconComponent, size = 20 }: { icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; size?: number }) {
+  return <IconComponent size={size} aria-hidden />;
 }
 
 /** Container padrão */
