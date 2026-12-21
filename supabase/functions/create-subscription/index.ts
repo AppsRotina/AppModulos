@@ -53,6 +53,7 @@ serve(async (req) => {
       },
       auto_return: "approved",
       external_reference: organizationId,
+      notification_url: `${SUPABASE_URL}/functions/v1/webhooks-mercado-pago`,
       expires: true,
       expiration_date_from: new Date().toISOString(),
       expiration_date_to: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),

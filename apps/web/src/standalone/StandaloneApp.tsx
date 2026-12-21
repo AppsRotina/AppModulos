@@ -107,23 +107,9 @@ function StandaloneInner() {
     }
   }
 
-  // Se não tem módulos disponíveis, mostra página de assinatura
-  if (available.length === 0) {
-    return (
-      <div className="fin-root fin-shell">
-        <header className="fin-shellbar">
-          <strong className="fin-shellbar__name">{org.active?.name}</strong>
-          <nav className="fin-shellbar__nav" aria-label="Menu">
-            <button type="button" className="fin-shellbar__link" onClick={signOut}>Sair</button>
-          </nav>
-        </header>
-        <AssinaturaPagina />
-      </div>
-    );
-  }
-
   const stores = org.memberships.filter((m) => m.type !== 'personal');
-  const first = available[0]?.route ?? '/pessoas';
+  // sem módulos instalados, a tela inicial é a do plano
+  const first = available[0]?.route ?? '/assinatura';
 
   return (
     <div className="fin-root fin-shell">
@@ -150,7 +136,6 @@ function StandaloneInner() {
           <Route path="*" element={<Navigate to={first} replace />} />
         </Routes>
       </Suspense>
-      {available.length === 0 ? <div className="fin-wrap"><Estado kind="vazio" title="Nenhum módulo liberado">Você não tem permissão para ver as finanças desta loja. Peça a quem administra.</Estado><Link to="/pessoas">Pessoas</Link></div> : null}
     </div>
   );
 }

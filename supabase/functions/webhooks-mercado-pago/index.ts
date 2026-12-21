@@ -12,14 +12,16 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json()
+    const url = new URL(req.url)
+    const body = await req.json().catch(() => ({}))
 
-    // Mercado Pago envia eventos em formato de query params ou body
-    const topic = body.type || req.url.split('=')[1]
-    const resourceId = body.data?.id
+    // Mercado Pago avisa em dois formatos: webhook (body.type + body.data.id) ou IPN (?topic=payment&id=...)
+    const topic = body.type || body.topic || url.searchParams.get('type') || url.searchParams.get('topic')
+    const resourceId = body.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id')
 
-    if (!resourceId) {
-      return new Response('Missing resource id', { status: 400 })
+    // Avisos sem pagamento (ex.: merchant_order) são confirmados para o Mercado Pago não reenviar
+    if (!resourceId || topic !== 'payment') {
+      return new Response('OK', { status: 200 })
     }
 
     // Se for pagamento (não assinatura)
