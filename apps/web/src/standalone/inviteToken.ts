@@ -18,7 +18,7 @@ export function whatsappLink(message: string): string {
 /** Senha: mínimo de 8 caracteres, com letra e número. Devolve a mensagem de ajuda ou null se estiver boa. */
 export function passwordProblem(password: string): string | null {
   if (password.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Misture letras e números na senha. Exemplo: loja2026bom.';
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Misture letras e números na senha. Exemplo: modula2026bom.';
   return null;
 }
 
@@ -59,7 +59,7 @@ export function authErrorMessage(message: string): string {
 /** Erros do convite (mensagens do banco) para texto amigável. */
 export function inviteErrorMessage(message: string): string {
   if (message.includes('invitation_invalid')) return 'Esse convite não vale mais ou foi feito para outro e-mail. Peça um novo link a quem convidou e entre com o e-mail do convite.';
-  if (message.includes('already_member')) return 'Você já faz parte dessa loja.';
+  if (message.includes('already_member')) return 'Você já faz parte desse espaço.';
   if (message.includes('invitation_already_pending')) return 'Já existe um convite pendente para esse e-mail.';
   if (message.includes('forbidden')) return 'Você não tem permissão para convidar pessoas.';
   return 'Algo deu errado e nada foi feito. Tente de novo em instantes.';

@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import { useId, type ComponentType, type ReactNode } from 'react';
 
 /** Botão padrão do app */
 export function Botao({
@@ -85,14 +85,18 @@ export function Campo({
   label: string;
   hint?: string;
   error?: string;
-  children: (props: any) => ReactNode;
+  children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode;
 }) {
+  const id = useId();
+  const hintId = hint ? `${id}-dica` : undefined;
+  const errorId = error ? `${id}-erro` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
   return (
     <div className="fin-campo">
-      <label className="fin-campo__label">{label}</label>
-      {children({})}
-      {hint && <p className="fin-campo__hint">{hint}</p>}
-      {error && <p className="fin-campo__msg fin-campo__msg--erro">{error}</p>}
+      <label className="fin-campo__label" htmlFor={id}>{label}</label>
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
+      {hint && <p id={hintId} className="fin-campo__hint">{hint}</p>}
+      {error && <p id={errorId} className="fin-campo__msg fin-campo__msg--erro" role="alert">{error}</p>}
     </div>
   );
 }

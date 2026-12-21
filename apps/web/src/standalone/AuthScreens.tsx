@@ -8,7 +8,7 @@ export function Frame({ title, intro, children }: { title: string; intro?: strin
   return (
     <div className="fin-root">
       <div className="fin-wrap fin-narrow">
-        <p className="fin-brand">App Finanças</p>
+        <p className="fin-brand">Modula</p>
         <Card>
           <h1>{title}</h1>
           {intro ? <p className="fin-muted">{intro}</p> : null}
@@ -45,12 +45,12 @@ function SignIn({ onView, note }: { onView: (v: AuthView) => void; note?: string
     if (err) setError(authErrorMessage(err));
   };
   return (
-    <Frame title="Entrar na sua loja" intro={note}>
+    <Frame title="Entrar no Modula" intro={note}>
       <form className="fin-stack" onSubmit={submit} noValidate>
         <Campo label="E-mail">{(p) => <input {...p} type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Campo>
         <Campo label="Senha">{(p) => <input {...p} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}</Campo>
         {error ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{error}</p> : null}
-        <Botao variant="principal" type="submit" disabled={busy}>Entrar e ver minhas finanças</Botao>
+        <Botao variant="principal" type="submit" disabled={busy}>Entrar</Botao>
         <Botao onClick={() => onView('cadastrar')}>Criar minha conta</Botao>
         <Botao onClick={() => onView('esqueci')}>Esqueci minha senha</Botao>
       </form>
@@ -93,7 +93,7 @@ function SignUp({ onView, note }: { onView: (v: AuthView) => void; note?: string
     );
   }
   return (
-    <Frame title="Criar sua conta" intro={note ?? 'É rápido. Depois você cria a sua loja e convida quem for usar com você.'}>
+    <Frame title="Criar sua conta" intro={note ?? 'É rápido. Depois você dá um nome ao seu espaço e convida quem for usar com você.'}>
       <form className="fin-stack" onSubmit={submit} noValidate>
         <Campo label="Seu nome" error={errors.name}>{(p) => <input {...p} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Campo>
         <Campo label="E-mail" error={errors.email}>{(p) => <input {...p} type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Campo>
@@ -101,7 +101,7 @@ function SignUp({ onView, note }: { onView: (v: AuthView) => void; note?: string
         <label className="fin-check"><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} /><span>Li e aceito os <a href="/termos" target="_blank" rel="noreferrer">termos de uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">política de privacidade</a>.</span></label>
         {errors.termos ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{errors.termos}</p> : null}
         {formError ? <p className="fin-campo__msg fin-campo__msg--erro" role="alert">{formError}</p> : null}
-        <Botao variant="principal" type="submit" disabled={busy}>Criar minha conta e organizar minhas finanças</Botao>
+        <Botao variant="principal" type="submit" disabled={busy}>Criar minha conta</Botao>
         <Botao onClick={() => onView('entrar')}>Já tenho conta</Botao>
       </form>
     </Frame>

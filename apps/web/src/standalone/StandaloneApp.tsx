@@ -116,7 +116,7 @@ function StandaloneInner() {
       <SubscriptionBanner />
       <header className="fin-shellbar">
         {stores.length > 1 ? (
-          <select aria-label="Loja" value={org.activeOrgId ?? ''} onChange={(e) => org.switchOrg(e.target.value)}>
+          <select aria-label="Espaço" value={org.activeOrgId ?? ''} onChange={(e) => org.switchOrg(e.target.value)}>
             {stores.map((m) => <option key={m.organizationId} value={m.organizationId}>{m.name}</option>)}
           </select>
         ) : <strong className="fin-shellbar__name">{org.active?.name}</strong>}

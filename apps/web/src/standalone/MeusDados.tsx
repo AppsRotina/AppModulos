@@ -1,22 +1,17 @@
-// Exportação dos dados da própria pessoa (LGPD). Gera um arquivo JSON com as lojas
-// e casas a que ela tem acesso. Só leitura: nada é alterado no banco.
-import { useState } from 'react';
+// Exportação dos dados da própria pessoa (LGPD). Gera um arquivo JSON com a conta e os
+// espaços a que ela tem acesso. Só leitura: nada é alterado no banco.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Frame } from './AuthScreens';
 import { useAuth } from '../auth/AuthProvider';
 import { useOrg } from '../org/OrgProvider';
 import { supabase } from '../lib/supabase';
 import { Botao } from '../lib/ui';
-import { useEffect } from 'react';
 
 type Pedido = { scheduled_for: string; cancelled_at: string | null } | null;
 
-// tabelas do financeiro que têm organization_id (linhas de venda e troca vêm junto pelo id da venda/troca)
-const TABELAS = [
-  'financas_accounts', 'financas_categories', 'financas_fee_rules', 'financas_spaces',
-  'financas_products', 'financas_stock_items', 'financas_transactions', 'financas_sales',
-  'financas_installments', 'financas_receivables', 'financas_trades',
-] as const;
+// Cada módulo acrescenta aqui as suas tabelas que têm organization_id, para entrarem na exportação.
+const TABELAS: readonly string[] = [];
 
 const PAGINA = 1000;
 
@@ -74,22 +69,31 @@ export function MeusDadosPage() {
   const exportar = async () => {
     setBusy(true); setErro(null); setPronto(false);
     try {
-      const lojas: Record<string, Record<string, unknown[]>> = {};
+      const espacos = [];
       for (const m of memberships) {
-        const porTabela: Record<string, unknown[]> = {};
-        for (const t of TABELAS) porTabela[t] = await lerTudo(t, m.organizationId);
-        lojas[m.name] = porTabela;
+        const registros: Record<string, unknown[]> = {};
+        for (const t of TABELAS) registros[t] = await lerTudo(t, m.organizationId);
+        espacos.push({
+          nome: m.name,
+          tipo: m.type,
+          seu_papel: m.roleName,
+          plano: m.plan_type ?? null,
+          situacao_assinatura: m.subscription_status ?? null,
+          teste_termina_em: m.trial_ends_at ?? null,
+          proxima_cobranca: m.next_billing_date ?? null,
+          registros,
+        });
       }
       const arquivo = {
         gerado_em: new Date().toISOString(),
-        conta: user.email,
-        lojas,
+        conta: { email: user.email, criada_em: user.created_at },
+        espacos,
       };
       const blob = new Blob([JSON.stringify(arquivo, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `meus-dados-financas-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `meus-dados-modula-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -105,7 +109,7 @@ export function MeusDadosPage() {
   return (
     <Frame title="Meus dados" intro="Baixe uma cópia de tudo o que você registrou no app, em um arquivo.">
       <div className="fin-stack">
-        <p>O arquivo traz as contas, categorias, lançamentos, vendas, estoque e casas das lojas a que você tem acesso.</p>
+        <p>O arquivo traz a sua conta e os espaços a que você tem acesso, com tudo o que foi registrado neles.</p>
         <Botao variant="principal" onClick={exportar} disabled={busy}>
           {busy ? 'Gerando o arquivo...' : 'Baixar meus dados'}
         </Botao>
@@ -119,7 +123,7 @@ export function MeusDadosPage() {
           </>
         ) : confirmarExclusao ? (
           <>
-            <p>Ao excluir, sua conta sai de todas as lojas e casas. Se a loja tiver outra pessoa, ela continua usando normalmente, e os lançamentos que você criou continuam na loja. Se você for a única pessoa, a loja sai do app. Você tem 7 dias para cancelar.</p>
+            <p>Ao excluir, sua conta sai de todos os espaços. Se o espaço tiver outra pessoa, ela continua usando normalmente, e o que você registrou continua no espaço. Se você for a única pessoa, o espaço sai do app. Você tem 7 dias para cancelar.</p>
             <Botao variant="principal" onClick={pedirExclusao}>Sim, pedir a exclusão</Botao>
             <Botao onClick={() => setConfirmarExclusao(false)}>Não, voltar</Botao>
           </>

@@ -10,7 +10,7 @@ import { emailProblem, inviteErrorMessage, inviteLink, whatsappLink } from './in
 const ROLES = [
   { id: '00000000-0000-0000-0000-000000000003', label: 'Membro: registra e edita, mas não exclui' },
   { id: '00000000-0000-0000-0000-000000000004', label: 'Leitor: só consulta' },
-  { id: '00000000-0000-0000-0000-000000000002', label: 'Administrador: tudo, menos apagar a loja' },
+  { id: '00000000-0000-0000-0000-000000000002', label: 'Administrador: tudo, menos apagar o espaço' },
 ] as const;
 
 const OWNER_ROLE = '00000000-0000-0000-0000-000000000001';
@@ -54,7 +54,7 @@ export default function PeoplePage() {
     setNote(null); setConfirmRemove(null);
     const r = await supabase.from('organization_members').delete().eq('organization_id', org).eq('user_id', m.user_id).select('user_id');
     if (r.error || (r.data ?? []).length === 0) { setNote({ kind: 'erro', text: fail }); return; }
-    setNote({ kind: 'ok', text: 'Pessoa removida da loja. Os registros dela continuam na loja.' }); members.reload();
+    setNote({ kind: 'ok', text: 'Pessoa removida do espaço. Os registros dela continuam no espaço.' }); members.reload();
   };
   const revokeInvite = async (id: string) => {
     setNote(null);
@@ -82,7 +82,7 @@ export default function PeoplePage() {
   return (
     <div className="fin-root">
       <div className="fin-wrap">
-        <h1>Pessoas da loja</h1>
+        <h1>Pessoas do espaço</h1>
         <p className="fin-muted">{active?.name}</p>
 
         {members.loading ? <Estado kind="carregando">Carregando as pessoas...</Estado> : members.error ? <Estado kind="erro" action={<Botao onClick={members.reload}>Tentar de novo</Botao>}>{members.error}</Estado> : (
@@ -100,7 +100,7 @@ export default function PeoplePage() {
                   {m.user_id !== user?.id && m.role_id !== OWNER_ROLE && (canRole || canRemove) ? (
                     confirmRemove === m.user_id ? (
                       <div className="fin-stack" role="alertdialog" aria-label="Remover pessoa">
-                        <p>Remover esta pessoa da loja? Ela perde o acesso. Os registros que ela fez continuam.</p>
+                        <p>Remover esta pessoa do espaço? Ela perde o acesso. Os registros que ela fez continuam.</p>
                         <div className="fin-row">
                           <Botao onClick={() => removeMember(m)}>Remover</Botao>
                           <Botao onClick={() => setConfirmRemove(null)}>Deixar para depois</Botao>
@@ -116,7 +116,7 @@ export default function PeoplePage() {
                             </select>}
                           </Campo>
                         ) : null}
-                        {canRemove ? <div className="fin-row"><Botao iconOnly icon={UserMinus} onClick={() => { setNote(null); setConfirmRemove(m.user_id); }}>Remover da loja</Botao></div> : null}
+                        {canRemove ? <div className="fin-row"><Botao iconOnly icon={UserMinus} onClick={() => { setNote(null); setConfirmRemove(m.user_id); }}>Remover do espaço</Botao></div> : null}
                       </div>
                     )
                   ) : null}
@@ -135,14 +135,14 @@ export default function PeoplePage() {
               <Campo label="O que ela pode fazer">
                 {(p) => <select {...p} value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>}
               </Campo>
-              <Botao variant="principal" type="submit" disabled={busy}>Gerar link e convidar para a loja</Botao>
+              <Botao variant="principal" type="submit" disabled={busy}>Gerar link de convite</Botao>
             </form>
             {link ? (
               <div className="fin-stack fin-resumo">
                 <Sucesso>Convite criado para {link.email}. O link vale por alguns dias e só funciona uma vez.</Sucesso>
                 <p className="fin-linkbox">{link.url}</p>
                 <div className="fin-row">
-                  <a className="fin-btn fin-btn--secundario" href={whatsappLink(`Oi! Entre na nossa loja no App Finanças por este link: ${link.url}`)} target="_blank" rel="noreferrer"><Icon icon={MessageCircle} size={20} /><span>Mandar pelo WhatsApp</span></a>
+                  <a className="fin-btn fin-btn--secundario" href={whatsappLink(`Oi! Entre no nosso espaço no Modula por este link: ${link.url}`)} target="_blank" rel="noreferrer"><Icon icon={MessageCircle} size={20} /><span>Mandar pelo WhatsApp</span></a>
                   <Botao icon={Copy} onClick={copy}>{copied ? 'Link copiado' : 'Copiar o link'}</Botao>
                 </div>
               </div>
@@ -154,7 +154,7 @@ export default function PeoplePage() {
               </>
             ) : null}
           </Card>
-        ) : <Estado kind="vazio">Só quem administra a loja pode convidar pessoas.</Estado>}
+        ) : <Estado kind="vazio">Só quem administra o espaço pode convidar pessoas.</Estado>}
       </div>
     </div>
   );

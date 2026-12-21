@@ -20,7 +20,20 @@ export interface Membership {
   next_billing_date?: string | null;
 }
 
-const STORAGE_KEY = 'financas.org';
+const STORAGE_KEY = 'modula.org';
+
+/** Pode registrar: trial ainda válido ou assinatura ativa. Sem isso, o espaço fica só para consulta. */
+export function planAllowsWriting(m: Membership | null): boolean {
+  if (!m) return true;
+  if (m.plan_type === 'modula') {
+    if (m.subscription_status === 'active') return true;
+    // cancelada: o período já pago continua valendo até a data da próxima cobrança
+    if (m.subscription_status === 'canceled' && m.next_billing_date) return new Date(`${m.next_billing_date}T23:59:59`) >= new Date();
+    return false;
+  }
+  if (m.plan_type === 'trial') return !m.trial_ends_at || new Date(m.trial_ends_at) > new Date();
+  return false;
+}
 
 interface OrgState {
   memberships: Membership[];
@@ -35,7 +48,7 @@ interface OrgState {
   /** Reconsulta permissões e módulos (depois de ligar o módulo). */
   refreshAccess: () => void;
   can: (permission: string) => boolean;
-  /** false quando a loja está só para consulta (assinatura vencida). */
+  /** false quando o espaço está só para consulta (trial vencido ou assinatura inativa). */
   writable: boolean;
 }
 
@@ -48,7 +61,6 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
   const [modules, setModules] = useState<Set<string>>(new Set());
   const [readyFor, setReadyFor] = useState<string | null>(null);
-  const [writable, setWritable] = useState(true);
   const [listLoaded, setListLoaded] = useState(false);
   const [listVersion, setListVersion] = useState(0);
   const [accessVersion, setAccessVersion] = useState(0);
@@ -129,36 +141,23 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     if (selectOrgId) { localStorage.setItem(STORAGE_KEY, selectOrgId); forced.current = selectOrgId; }
     setListVersion((v) => v + 1);
   }, []);
-  useEffect(() => {
-    if (!activeOrgId || !user) {
-      setWritable(true);
-      return;
-    }
-    let cancelled = false;
-    supabase.rpc('financas_escrita_liberada', { _organization_id: activeOrgId }).then(({ data, error }) => {
-      if (cancelled) return;
-      // na dúvida deixa escrever: o banco continua sendo a barreira real
-      setWritable(error ? true : data !== false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeOrgId, user?.id, accessVersion]);
+  const active = memberships.find((m) => m.organizationId === activeOrgId) ?? null;
+  const writable = planAllowsWriting(active);
 
   const refreshAccess = useCallback(() => { setReadyFor(null); setAccessVersion((v) => v + 1); }, []);
 
   // mesma função enquanto as permissões não mudam: quem depende de `can` não refaz o trabalho à toa
   const can = useCallback((permission: string) => {
     if (!permissions.has(permission)) return false;
-    // loja só para consulta: nenhuma escrita no financeiro
-    if (!writable && permission.startsWith('financas.') && !permission.endsWith('.read')) return false;
+    // espaço só para consulta: módulos não registram nada novo (pessoas e convites, do núcleo, continuam)
+    if (!writable && !permission.startsWith('core.') && !permission.endsWith('.read')) return false;
     return true;
   }, [permissions, writable]);
 
   const value = useMemo<OrgState>(() => ({
     memberships,
     activeOrgId,
-    active: memberships.find((m) => m.organizationId === activeOrgId) ?? null,
+    active,
     permissions,
     modules,
     permissionsReady: listLoaded && (activeOrgId === null || readyFor === activeOrgId),
