@@ -1,70 +1,84 @@
-import { useState } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useOrg } from '../org/OrgProvider'
-import { supabase } from '../lib/supabase'
-import { env } from '../lib/env'
+import { callBilling } from '../lib/billing'
+
+const BENEFITS = ['Todos os módulos', 'Registros ilimitados', 'Convidar pessoas', 'Suporte prioritário', 'Backup automático']
+
+function Plano({ error, loading, onAssinar, label }: { error: string; loading: boolean; onAssinar: () => void; label: string }) {
+  return (
+    <div className="plano">
+      <h2>💎 Modula</h2>
+      <p className="preco">R$ 29,90/mês</p>
+      <p>Cobrança automática todo mês no cartão. Cancele quando quiser.</p>
+      <ul>{BENEFITS.map((b) => <li key={b}>✅ {b}</li>)}</ul>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn btn-primary" onClick={onAssinar} disabled={loading}>
+        {loading ? 'Abrindo o pagamento...' : label}
+      </button>
+    </div>
+  )
+}
 
 export function AssinaturaPagina() {
-  const { user } = useAuth()
   const org = useOrg()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [canceling, setCanceling] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const checkedFor = useRef<string | null>(null)
+
+  const active = org.active
+  const orgId = org.activeOrgId
+  const returning = new URLSearchParams(location.search).get('status') === 'retorno'
+  const recurring = active?.payment_method === 'mp_assinatura'
+
+  const conferir = async () => {
+    if (!orgId) return
+    setChecking(true)
+    setError('')
+    try {
+      await callBilling('sync-subscription', orgId)
+      org.reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não consegui conferir a assinatura agora.')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  // ao abrir o Plano (e na volta do Mercado Pago) confere o estado real da assinatura
+  useEffect(() => {
+    if (!orgId || checkedFor.current === orgId) return
+    if (!returning && !recurring) return
+    checkedFor.current = orgId
+    void conferir().then(() => { if (returning) navigate('/assinatura', { replace: true }) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, returning, recurring])
 
   const handleAssinar = async () => {
+    if (!orgId) return
     setLoading(true)
     setError('')
-
     try {
-      const { data: sessionData } = await supabase.auth.getSession()
-      const accessToken = sessionData.session?.access_token ?? env.supabaseAnonKey
-
-      const response = await fetch(`${env.supabaseUrl}/functions/v1/create-subscription`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${accessToken}`,
-          'apikey': env.supabaseAnonKey,
-        },
-        body: JSON.stringify({
-          organizationId: org.activeOrgId,
-          userEmail: user?.email,
-        }),
-      })
-
-      if (!response.ok) {
-        const text = await response.text().catch(() => '')
-        throw new Error(text || 'Erro ao criar assinatura')
-      }
-
-      const data = await response.json()
-
-      if (data.init_point) {
-        window.location.href = data.init_point
-      }
+      const data = await callBilling<{ init_point?: string }>('create-subscription', orgId)
+      if (!data.init_point) throw new Error('Não consegui abrir o pagamento agora. Tente de novo.')
+      window.location.href = data.init_point
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro desconhecido')
+      setError(err instanceof Error ? err.message : 'Não consegui abrir o pagamento agora. Tente de novo.')
       setLoading(false)
     }
   }
 
   const handleCancelar = async () => {
+    if (!orgId) return
     setCanceling(true)
     setError('')
     try {
-      const { data: sessionData } = await supabase.auth.getSession()
-      const response = await fetch(`${env.supabaseUrl}/functions/v1/cancel-subscription`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionData.session?.access_token ?? ''}`,
-          'apikey': env.supabaseAnonKey,
-        },
-        body: JSON.stringify({ organizationId: org.activeOrgId }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || 'Não consegui cancelar agora. Tente de novo.')
+      await callBilling('cancel-subscription', orgId)
       setConfirmCancel(false)
       org.reload()
     } catch (err) {
@@ -74,10 +88,36 @@ export function AssinaturaPagina() {
     }
   }
 
-  const active = org.active
   const billingDate = active?.next_billing_date
     ? new Date(`${active.next_billing_date}T12:00:00`).toLocaleDateString('pt-BR')
     : null
+
+  if (checking && returning) {
+    return (
+      <div className="assinatura-container">
+        <div className="card"><h1>Conferindo o seu pagamento...</h1><p>Só um instante.</p></div>
+      </div>
+    )
+  }
+
+  if (active?.subscription_status === 'pending' && recurring) {
+    return (
+      <div className="assinatura-container">
+        <div className="card">
+          <h1>⏳ Aguardando o pagamento</h1>
+          <p>Assim que o Mercado Pago confirmar, a sua assinatura fica ativa. Isso costuma levar alguns minutos.</p>
+          <p>Não terminou o pagamento? Você pode abrir de novo.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn btn-primary" onClick={conferir} disabled={checking}>
+            {checking ? 'Conferindo...' : 'Já paguei, conferir agora'}
+          </button>
+          <button className="btn btn-secondary" onClick={handleAssinar} disabled={loading}>
+            {loading ? 'Abrindo o pagamento...' : 'Abrir o pagamento de novo'}
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (active?.plan_type === 'modula' && active.subscription_status === 'canceled') {
     return (
@@ -87,10 +127,20 @@ export function AssinaturaPagina() {
           <p>Você não será cobrado de novo.</p>
           {billingDate ? <p>Você continua com acesso completo até <strong>{billingDate}</strong>.</p> : null}
           <p>Mudou de ideia? É só assinar de novo quando quiser.</p>
-          {error && <p className="error">{error}</p>}
-          <button className="btn btn-primary" onClick={handleAssinar} disabled={loading}>
-            {loading ? 'Redirecionando...' : 'Assinar de novo'}
-          </button>
+          <Plano error={error} loading={loading} onAssinar={handleAssinar} label="Assinar de novo" />
+        </div>
+      </div>
+    )
+  }
+
+  if (active?.plan_type === 'modula' && active.subscription_status === 'paused') {
+    return (
+      <div className="assinatura-container">
+        <div className="card">
+          <h1>⚠️ Pagamento não aprovado</h1>
+          <p>O Mercado Pago não conseguiu cobrar o seu cartão, e a assinatura foi pausada.</p>
+          <p>Assine de novo com outro cartão para voltar a registrar.</p>
+          <Plano error={error} loading={loading} onAssinar={handleAssinar} label="Assinar de novo" />
         </div>
       </div>
     )
@@ -100,10 +150,10 @@ export function AssinaturaPagina() {
     return (
       <div className="assinatura-container">
         <div className="card">
-          <h1>✅ Assinatura Ativa</h1>
+          <h1>✅ Assinatura ativa</h1>
           <p>Você tem acesso a todos os módulos.</p>
-          {billingDate ? <p>Próxima cobrança: <strong>{billingDate}</strong></p> : null}
-          {error && <p className="error">{error}</p>}
+          {billingDate ? <p>Próxima cobrança: <strong>{billingDate}</strong>{recurring ? ', automática no cartão.' : '.'}</p> : null}
+          {error && <p className="error" role="alert">{error}</p>}
           {confirmCancel ? (
             <>
               <p>Cancelar a assinatura? Você não será cobrado de novo e continua com acesso até {billingDate ?? 'o fim do período pago'}.</p>
@@ -128,37 +178,13 @@ export function AssinaturaPagina() {
   const daysLeft = trialEnd ? Math.ceil((trialEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : 0
 
   if (active?.plan_type === 'trial' && daysLeft > 0) {
-
     return (
       <div className="assinatura-container">
         <div className="card">
-          <h1>🎁 Trial Ativo</h1>
-          <p>Você está usando Modula gratuitamente.</p>
-          <p>
-            <strong>{daysLeft} dia{daysLeft > 1 ? 's' : ''}</strong> de acesso completo
-          </p>
-
-          <div className="plano">
-            <h2>💎 Modula</h2>
-            <p className="preco">R$ 29,90/mês</p>
-            <ul>
-              <li>✅ Todos os módulos</li>
-              <li>✅ Registros ilimitados</li>
-              <li>✅ Convitar usuários</li>
-              <li>✅ Suporte prioritário</li>
-              <li>✅ Backup automático</li>
-            </ul>
-
-            {error && <p className="error">{error}</p>}
-
-            <button
-              className="btn btn-primary"
-              onClick={handleAssinar}
-              disabled={loading}
-            >
-              {loading ? 'Redirecionando...' : 'Assinar Agora'}
-            </button>
-          </div>
+          <h1>🎁 Teste grátis</h1>
+          <p>Você está usando o Modula de graça.</p>
+          <p>Faltam <strong>{daysLeft} dia{daysLeft > 1 ? 's' : ''}</strong> de acesso completo.</p>
+          <Plano error={error} loading={loading} onAssinar={handleAssinar} label="Assinar agora" />
         </div>
       </div>
     )
@@ -167,31 +193,9 @@ export function AssinaturaPagina() {
   return (
     <div className="assinatura-container">
       <div className="card">
-        <h1>⏰ Trial Expirado</h1>
-        <p>Sua trial de 7 dias terminou.</p>
-        <p>Assine para continuar usando Modula.</p>
-
-        <div className="plano">
-          <h2>💎 Modula</h2>
-          <p className="preco">R$ 29,90/mês</p>
-          <ul>
-            <li>✅ Todos os módulos</li>
-            <li>✅ Registros ilimitados</li>
-            <li>✅ Convitar usuários</li>
-            <li>✅ Suporte prioritário</li>
-            <li>✅ Backup automático</li>
-          </ul>
-
-          {error && <p className="error">{error}</p>}
-
-          <button
-            className="btn btn-primary"
-            onClick={handleAssinar}
-            disabled={loading}
-          >
-            {loading ? 'Redirecionando...' : 'Assinar Agora'}
-          </button>
-        </div>
+        <h1>⏰ O teste grátis terminou</h1>
+        <p>Assine para continuar registrando no Modula. Seus dados continuam guardados.</p>
+        <Plano error={error} loading={loading} onAssinar={handleAssinar} label="Assinar agora" />
       </div>
     </div>
   )

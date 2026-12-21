@@ -5,6 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
+import { callBilling } from '../lib/billing';
 import { useAuth } from '../auth/AuthProvider';
 
 export interface Membership {
@@ -18,6 +19,7 @@ export interface Membership {
   trial_ends_at?: string | null;
   subscription_status?: string | null;
   next_billing_date?: string | null;
+  payment_method?: string | null;
 }
 
 const STORAGE_KEY = 'modula.org';
@@ -82,7 +84,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     setListLoaded(false);
     supabase
       .from('organization_members')
-      .select('organization_id, organizations(name, type, deleted_at, plan_type, trial_started_at, trial_ends_at, subscription_status, next_billing_date), roles(key, name)')
+      .select('organization_id, organizations(name, type, deleted_at, plan_type, trial_started_at, trial_ends_at, subscription_status, next_billing_date, payment_method), roles(key, name)')
       .eq('user_id', user.id)
       .then(({ data }) => {
         if (cancelled) return;
@@ -99,6 +101,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
             trial_ends_at: r.organizations.trial_ends_at ?? null,
             subscription_status: r.organizations.subscription_status ?? null,
             next_billing_date: r.organizations.next_billing_date ?? null,
+            payment_method: r.organizations.payment_method ?? null,
           }));
         setMemberships(list);
         // a escolha forçada (loja recém-criada ou convite aceito) vence a atual; sem escolha, prefere a loja ao espaço pessoal
@@ -143,6 +146,17 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   }, []);
   const active = memberships.find((m) => m.organizationId === activeOrgId) ?? null;
   const writable = planAllowsWriting(active);
+
+  // passou a data da cobrança e o aviso do Mercado Pago não chegou: confere direto lá (uma vez por espaço)
+  const renewalChecked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!active || active.payment_method !== 'mp_assinatura') return;
+    if (active.subscription_status !== 'active' || !active.next_billing_date) return;
+    if (new Date(`${active.next_billing_date}T23:59:59`) >= new Date()) return;
+    if (renewalChecked.current.has(active.organizationId)) return;
+    renewalChecked.current.add(active.organizationId);
+    callBilling('sync-subscription', active.organizationId).then(() => reload()).catch(() => undefined);
+  }, [active, reload]);
 
   const refreshAccess = useCallback(() => { setReadyFor(null); setAccessVersion((v) => v + 1); }, []);
 

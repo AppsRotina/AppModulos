@@ -1,86 +1,59 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { admin, mp, RECURRING, syncPreapproval } from "../_shared/subscription.ts"
 
-const MERCADO_PAGO_ACCESS_TOKEN = Deno.env.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-
+// Recebe os avisos do Mercado Pago. O aviso só diz "algo mudou": o estado é sempre buscado
+// no próprio Mercado Pago, então um aviso falso não ativa nada.
 serve(async (req) => {
-  // Aceitar POST apenas
-  if (req.method !== 'POST') {
-    return new Response('Not allowed', { status: 405 })
-  }
+  if (req.method !== 'POST') return new Response('Not allowed', { status: 405 })
 
   try {
     const url = new URL(req.url)
     const body = await req.json().catch(() => ({}))
-
-    // Mercado Pago avisa em dois formatos: webhook (body.type + body.data.id) ou IPN (?topic=payment&id=...)
     const topic = body.type || body.topic || url.searchParams.get('type') || url.searchParams.get('topic')
-    const resourceId = body.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id')
+    const resourceId = String(body.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id') || '')
+    if (!resourceId) return new Response('OK', { status: 200 })
 
-    // Avisos sem pagamento (ex.: merchant_order) são confirmados para o Mercado Pago não reenviar
-    if (!resourceId || topic !== 'payment') {
-      return new Response('OK', { status: 200 })
-    }
+    const db = admin()
+    let preapprovalId: string | null = null
 
-    // Se for pagamento (não assinatura)
-    if (topic === 'payment') {
-      // Buscar dados do pagamento
-      const paymentResponse = await fetch(
-        `https://api.mercadopago.com/v1/payments/${resourceId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
-          },
-        }
-      )
-
-      if (!paymentResponse.ok) {
-        console.error('Failed to fetch payment:', paymentResponse.status)
-        return new Response('Failed to fetch payment', { status: 500 })
+    if (topic === 'subscription_preapproval') {
+      preapprovalId = resourceId
+    } else if (topic === 'subscription_authorized_payment') {
+      // cobrança mensal: descobre de qual assinatura ela é
+      const res = await mp(`/authorized_payments/${encodeURIComponent(resourceId)}`)
+      if (res.ok) preapprovalId = res.body?.preapproval_id ?? null
+      if (!preapprovalId && res.ok && res.body?.external_reference) {
+        preapprovalId = await subscriptionOf(db, res.body.external_reference)
       }
-
-      const payment = await paymentResponse.json()
-      const organizationId = payment.external_reference
-
-      // Verificar se foi aprovado
-      if (payment.status === 'approved') {
-        const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-
-        // Ativar assinatura
-        const { error } = await supabase
-          .from('organizations')
-          .update({
-            plan_type: 'modula',
-            subscription_id: resourceId,
-            subscription_status: 'active',
-            payment_method: 'mercado_pago',
-            next_billing_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-              .toISOString()
-              .split('T')[0],
-          })
-          .eq('id', organizationId)
-
-        if (error) {
-          console.error('Database error:', error)
-          return new Response('Database error', { status: 500 })
+    } else if (topic === 'payment') {
+      const res = await mp(`/v1/payments/${encodeURIComponent(resourceId)}`)
+      if (res.ok) {
+        preapprovalId = res.body?.metadata?.preapproval_id ?? null
+        if (!preapprovalId && res.body?.external_reference) {
+          preapprovalId = await subscriptionOf(db, res.body.external_reference)
         }
-
-        // Enviar email de confirmação (implementar depois)
-        console.log(`Subscription activated for org: ${organizationId}`)
-      }
-
-      // Se foi rejeitado
-      if (payment.status === 'rejected') {
-        console.log(`Payment rejected for org: ${organizationId}`)
-        // Enviar email de falha (implementar depois)
       }
     }
 
+    if (preapprovalId) {
+      const result = await syncPreapproval(db, preapprovalId)
+      console.log('webhook', topic, resourceId, '->', preapprovalId, result)
+      // falha ao conferir: pede para o Mercado Pago reenviar mais tarde
+      if (!result.ok) return new Response('Retry', { status: 500 })
+    }
     return new Response('OK', { status: 200 })
   } catch (error) {
     console.error('Webhook error:', error)
     return new Response('Internal server error', { status: 500 })
   }
 })
+
+/** Assinatura recorrente atual do espaço, se houver. */
+async function subscriptionOf(db: ReturnType<typeof admin>, organizationId: string) {
+  const { data } = await db
+    .from('organizations')
+    .select('subscription_id, payment_method')
+    .eq('id', organizationId)
+    .maybeSingle()
+  return data?.payment_method === RECURRING ? data.subscription_id : null
+}

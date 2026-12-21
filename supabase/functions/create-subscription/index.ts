@@ -1,112 +1,58 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { admin, APP_URL, corsHeaders, json, mp, requireMember, RECURRING } from "../_shared/subscription.ts"
 
-const MERCADO_PAGO_ACCESS_TOKEN = Deno.env.get('MERCADO_PAGO_ACCESS_TOKEN') || ''
-const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-const APP_URL = Deno.env.get('APP_URL') || 'https://modula-lemon.vercel.app'
+const PRICE = 29.90
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-client-info',
-}
-
+// Cria uma assinatura recorrente (preapproval): o Mercado Pago cobra o cartão todo mês sozinho.
 serve(async (req) => {
-  // CORS
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
-
-  if (req.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405, headers: corsHeaders })
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
   try {
-    const { organizationId, userEmail } = await req.json()
+    const { organizationId } = await req.json()
+    if (!organizationId) return json({ error: 'Espaço não informado.' }, 400)
 
-    if (!organizationId || !userEmail) {
-      return new Response(
-        JSON.stringify({ error: 'Missing organizationId or userEmail' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
+    const db = admin()
+    const auth = await requireMember(req, db, organizationId, ['owner', 'admin'])
+    if (auth.error) return auth.error
+    const email = auth.user.email
+    if (!email) return json({ error: 'Sua conta não tem e-mail.' }, 400)
 
-    // Criar preferência no Mercado Pago
-    const preference = {
-      items: [
-        {
-          title: "Assinatura Modula - R$ 29,90/mês",
-          quantity: 1,
-          currency_id: "BRL",
-          unit_price: 29.90,
-          description: "Acesso completo a todos os módulos por 30 dias",
+    const created = await mp('/preapproval', {
+      method: 'POST',
+      body: JSON.stringify({
+        reason: 'Modula - plano mensal',
+        external_reference: organizationId,
+        // o Mercado Pago exige que a conta que paga use este mesmo e-mail
+        payer_email: email,
+        auto_recurring: {
+          frequency: 1,
+          frequency_type: 'months',
+          transaction_amount: PRICE,
+          currency_id: 'BRL',
         },
-      ],
-      payer: {
-        email: userEmail,
-      },
-      back_urls: {
-        success: `${APP_URL}/assinatura?status=sucesso`,
-        failure: `${APP_URL}/assinatura?status=falha`,
-        pending: `${APP_URL}/assinatura?status=pendente`,
-      },
-      auto_return: "approved",
-      external_reference: organizationId,
-      notification_url: `${SUPABASE_URL}/functions/v1/webhooks-mercado-pago`,
-      expires: true,
-      expiration_date_from: new Date().toISOString(),
-      expiration_date_to: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    }
-
-    const mpResponse = await fetch(
-      "https://api.mercadopago.com/checkout/preferences",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(preference),
-      }
-    )
-
-    if (!mpResponse.ok) {
-      const error = await mpResponse.text()
-      console.error('Mercado Pago error:', error)
-      return new Response(
-        JSON.stringify({ error: 'Failed to create preference', details: error }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    const mpData = await mpResponse.json()
-
-    // Guardar preferência no banco
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-
-    await supabase
-      .from('organizations')
-      .update({
-        subscription_id: mpData.id,
-        subscription_status: 'pending',
-      })
-      .eq('id', organizationId)
-
-    return new Response(
-      JSON.stringify({
-        init_point: mpData.init_point,
-        preference_id: mpData.id
+        back_url: `${APP_URL}/assinatura?status=retorno`,
+        status: 'pending',
       }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    )
+    })
+
+    if (!created.ok || !created.body?.init_point) {
+      console.error('preapproval create failed', created.status, created.body)
+      return json({ error: 'Não consegui abrir o pagamento agora. Tente de novo.', details: created.body }, 502)
+    }
+
+    const { error } = await db
+      .from('organizations')
+      .update({ subscription_id: created.body.id, subscription_status: 'pending', payment_method: RECURRING })
+      .eq('id', organizationId)
+    if (error) {
+      console.error('organization update failed', error)
+      return json({ error: 'Não consegui registrar a assinatura. Tente de novo.' }, 500)
+    }
+
+    return json({ init_point: created.body.init_point, subscription_id: created.body.id })
   } catch (error) {
-    console.error('Error:', error)
-    return new Response(
-      JSON.stringify({ error: 'Internal server error', details: String(error) }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    console.error('create-subscription:', error)
+    return json({ error: 'Não consegui abrir o pagamento agora. Tente de novo.' }, 500)
   }
 })
