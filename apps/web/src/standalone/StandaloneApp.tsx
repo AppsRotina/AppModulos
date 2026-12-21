@@ -93,13 +93,33 @@ function StandaloneInner() {
     const trialEnd = new Date(org.active.trial_ends_at);
     const now = new Date();
     if (now > trialEnd && location.pathname !== '/assinatura') {
-      return <AssinaturaPagina />;
+      return (
+        <div className="fin-root fin-shell">
+          <header className="fin-shellbar">
+            <strong className="fin-shellbar__name">{org.active?.name}</strong>
+            <nav className="fin-shellbar__nav" aria-label="Menu">
+              <button type="button" className="fin-shellbar__link" onClick={signOut}>Sair</button>
+            </nav>
+          </header>
+          <AssinaturaPagina />
+        </div>
+      );
     }
   }
 
   // Se não tem módulos disponíveis, mostra página de assinatura
   if (available.length === 0) {
-    return <AssinaturaPagina />;
+    return (
+      <div className="fin-root fin-shell">
+        <header className="fin-shellbar">
+          <strong className="fin-shellbar__name">{org.active?.name}</strong>
+          <nav className="fin-shellbar__nav" aria-label="Menu">
+            <button type="button" className="fin-shellbar__link" onClick={signOut}>Sair</button>
+          </nav>
+        </header>
+        <AssinaturaPagina />
+      </div>
+    );
   }
 
   const stores = org.memberships.filter((m) => m.type !== 'personal');
