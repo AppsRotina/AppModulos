@@ -7,6 +7,7 @@ import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
 import '@fontsource/sora/800.css';
 import '../lib/theme.css';
+import '../lib/base.css';
 import './shell.css';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';

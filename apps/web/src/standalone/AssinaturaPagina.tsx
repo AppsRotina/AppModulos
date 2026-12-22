@@ -32,18 +32,23 @@ export function AssinaturaPagina() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [info, setInfo] = useState('')
 
   const active = org.active
   const orgId = org.activeOrgId
   const returning = new URLSearchParams(location.search).get('status') === 'retorno'
   const recurring = active?.payment_method === 'mp_assinatura'
 
-  const conferir = async () => {
+  const conferir = async (manual = false) => {
     if (!orgId) return
     setChecking(true)
     setError('')
+    setInfo('')
     try {
-      await callBilling('sync-subscription', orgId)
+      const result = await callBilling<{ synced?: boolean; status?: string }>('sync-subscription', orgId)
+      if (manual && result.status === 'pending') {
+        setInfo('O Mercado Pago ainda não confirmou nenhum pagamento desta assinatura. Se você não chegou a concluir, clique em "Abrir o pagamento de novo".')
+      }
       org.reload()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não consegui conferir a assinatura agora.')
@@ -111,8 +116,9 @@ export function AssinaturaPagina() {
           <h1>⏳ Aguardando o pagamento</h1>
           <p>Assim que o Mercado Pago confirmar, a sua assinatura fica ativa. Isso costuma levar alguns minutos.</p>
           <p>Não terminou o pagamento? Você pode abrir de novo.</p>
+          {info && <p className="info" role="status">{info}</p>}
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn btn-primary" onClick={conferir} disabled={checking}>
+          <button className="btn btn-primary" onClick={() => conferir(true)} disabled={checking}>
             {checking ? 'Conferindo...' : 'Já paguei, conferir agora'}
           </button>
           <button className="btn btn-secondary" onClick={handleAssinar} disabled={loading}>

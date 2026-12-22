@@ -179,3 +179,14 @@
     font-size: 28px;
   }
 }
+
+/* Mensagens em qualquer tela do Plano (não só dentro do cartão do plano) */
+.assinatura-container .error,
+.assinatura-container .info {
+  margin: 15px 0;
+  font-size: 14px;
+  padding: 10px;
+  border-radius: 6px;
+}
+.assinatura-container .error { color: #b42318; background-color: rgba(180, 35, 24, 0.08); }
+.assinatura-container .info { color: #0f5e59; background-color: #f0fdfa; }

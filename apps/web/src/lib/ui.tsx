@@ -7,7 +7,7 @@ export function Botao({
   disabled,
   type = 'button',
   className = '',
-  variant = 'primario',
+  variant = 'secundario',
   icon,
   iconOnly = false,
 }: {
