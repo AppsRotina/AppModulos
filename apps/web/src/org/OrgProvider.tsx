@@ -64,6 +64,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const [modules, setModules] = useState<Set<string>>(new Set());
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const [listLoaded, setListLoaded] = useState(false);
+  const loadedFor = useRef<string | null>(null);
   const [listVersion, setListVersion] = useState(0);
   const [accessVersion, setAccessVersion] = useState(0);
   const forced = useRef<string | null>(null);
@@ -78,10 +79,13 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       setPermissions(new Set());
       setModules(new Set());
       setListLoaded(true);
+      loadedFor.current = null;
       return;
     }
     let cancelled = false;
-    setListLoaded(false);
+    // só mostra "carregando" na primeira vez de cada pessoa; recarregar a lista atualiza por baixo, sem trocar a tela
+    if (loadedFor.current !== user.id) setListLoaded(false);
+    loadedFor.current = user.id;
     supabase
       .from('organization_members')
       .select('organization_id, organizations(name, type, deleted_at, plan_type, trial_started_at, trial_ends_at, subscription_status, next_billing_date, payment_method), roles(key, name)')

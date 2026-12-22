@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useOrg } from '../org/OrgProvider'
 import { callBilling } from '../lib/billing'
 
-const BENEFITS = ['Todos os módulos', 'Registros ilimitados', 'Convidar pessoas', 'Suporte prioritário', 'Backup automático']
+// espaços já conferidos nesta visita: sobrevive à tela ser montada de novo (evita conferir em loop)
+const checkedOrgs = new Set<string>()
+
+const BENEFITS =['Todos os módulos', 'Registros ilimitados', 'Convidar pessoas', 'Suporte prioritário', 'Backup automático']
 
 function Plano({ error, loading, onAssinar, label }: { error: string; loading: boolean; onAssinar: () => void; label: string }) {
   return (
@@ -29,7 +32,6 @@ export function AssinaturaPagina() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [checking, setChecking] = useState(false)
-  const checkedFor = useRef<string | null>(null)
 
   const active = org.active
   const orgId = org.activeOrgId
@@ -52,9 +54,11 @@ export function AssinaturaPagina() {
 
   // ao abrir o Plano (e na volta do Mercado Pago) confere o estado real da assinatura
   useEffect(() => {
-    if (!orgId || checkedFor.current === orgId) return
+    if (!orgId) return
     if (!returning && !recurring) return
-    checkedFor.current = orgId
+    // na volta do pagamento confere sempre; ao só abrir o Plano, uma vez por visita
+    if (!returning && checkedOrgs.has(orgId)) return
+    checkedOrgs.add(orgId)
     void conferir().then(() => { if (returning) navigate('/assinatura', { replace: true }) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, returning, recurring])
